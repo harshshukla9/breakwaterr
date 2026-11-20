@@ -19,7 +19,8 @@ Built for X Layer TapeOut Accelerate (Build X series). The repo was started on N
 | Path | What |
 | --- | --- |
 | `circuits/` | Gate-level toolchain (TypeScript, no runtime deps): NAND/LATCH builder, TAP-02 encoder and simulator, circuits C1 to C4, exhaustive tests. `npm run build` writes `build/circuits.json`. |
-| `contracts/` | Foundry project: `GuardRouter`, `PlanManager`, `HolidayCalendar`, `BreakwaterAccount` (EIP-7702 delegate), libraries, mocks, unit tests, an X Layer fork test, tape-out and deploy scripts. |
+| `contracts/` | Foundry project: `GuardRouter`, `PlanManager`, `HolidayCalendar`, `BreakwaterAccount` (EIP-7702 delegate), libraries, mocks, unit tests, an X Layer fork test, tape-out and deploy scripts. `script/DeployLocal.s.sol` deploys the whole stack on mocks for local work. |
+| `keeper/` | Node and viem keeper: runs due `executeTick` calls, sweeps `checkRisk` every 5 minutes (every minute in and just before CLOSING_SOON), and serves a status page. Both calls are permissionless, so the keeper is a convenience, not a trust assumption. |
 | `docs/` | PRD and status. |
 
 ## Guard circuits
@@ -47,6 +48,16 @@ git clone --recurse-submodules <repo>
 cd circuits && npm install && npm run check   # typecheck, exhaustive tests (2^17, 2^13, 2^19 inputs), build
 cd ../contracts && forge test                 # unit tests on a TAP-02 mock processor
 XLAYER_RPC=https://rpc.xlayer.tech forge test --match-path "test/fork/*"   # real processor, on a fork
+```
+
+Local stack and keeper (anvil, mock processor running the real netlists):
+
+```sh
+anvil --timestamp 1795532400        # Tue Nov 24 2026, 15:00 UTC, in session
+cd contracts && forge script script/DeployLocal.s.sol --rpc-url http://127.0.0.1:8545 --broadcast   # writes deployments/local.json
+cd ../keeper && npm install
+DEPLOYMENT=../deployments/local.json KEEPER_KEY=<anvil dev key 3> npm start   # status on http://localhost:8080
+npm run check                       # typecheck, unit tests, and an anvil end-to-end run: buy, cash out, pre-holiday trim
 ```
 
 Tape out and deploy (mainnet, small caps only: the contracts are unaudited):
