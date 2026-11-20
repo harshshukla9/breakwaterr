@@ -1,0 +1,173 @@
+// End to end on anvil: deploys the local stack (contracts/script/DeployLocal.s.sol), then drives the keeper
+// through a buy, a cash out and a pre-holiday trim. Skipped when Foundry is not installed.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  createPublicClient,
+  createTestClient,
+  createWalletClient,
+  http,
+  parseAbi,
+  type Address,
+  type Hex,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
+import { planManagerAbi } from "../src/abi.ts";
+import { Keeper } from "../src/keeper.ts";
+
+const exe = process.platform === "win32" ? ".exe" : "";
+const bin = (name: string) => {
+  const dir = process.env.FOUNDRY_BIN ?? join(homedir(), ".foundry", "bin");
+  const p = join(dir, name + exe);
+  return existsSync(p) ? p : undefined;
+};
+const anvilBin = bin("anvil");
+const forgeBin = bin("forge");
+const skip = !anvilBin || !forgeBin ? "Foundry not found (set FOUNDRY_BIN)" : false;
+
+const PORT = 8600 + Math.floor(Math.random() * 300);
+const RPC = `http://127.0.0.1:${PORT}`;
+const contractsDir = fileURLToPath(new URL("../../contracts", import.meta.url));
+const depFile = fileURLToPath(new URL("../../deployments/e2e.json", import.meta.url));
+// anvil dev keys: 0 owner, 1 alice, 3 keeper
+const OWNER_KEY: Hex = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+const ALICE_KEY: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
+const KEEPER_KEY: Hex = "0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6";
+
+const utc = (y: number, m: number, d: number, h: number, mi = 0) => BigInt(Date.UTC(y, m - 1, d, h, mi) / 1000);
+
+let anvil: ChildProcess | undefined;
+let dep: Record<string, string>;
+let keeper: Keeper;
+const pub = createPublicClient({ chain: foundry, transport: http(RPC) });
+const testClient = createTestClient({ chain: foundry, mode: "anvil", transport: http(RPC) });
+const owner = createWalletClient({ chain: foundry, account: privateKeyToAccount(OWNER_KEY), transport: http(RPC) });
+const alice = createWalletClient({ chain: foundry, account: privateKeyToAccount(ALICE_KEY), transport: http(RPC) });
+const feedAbi = parseAbi(["function set(int256 a)"]);
+const oracleAbi = parseAbi(["function set(uint256 p)"]);
+
+async function warp(ts: bigint) {
+  await testClient.setNextBlockTimestamp({ timestamp: ts });
+  await testClient.mine({ blocks: 1 });
+}
+
+/** Re-posts prices so the feeds stay fresh across a time warp. */
+async function refreshFeeds(nvdaUsd = 200n) {
+  for (const [address, abi, args] of [
+    [dep.feedN, feedAbi, [nvdaUsd * 10n ** 8n]],
+    [dep.feedS, feedAbi, [600n * 10n ** 8n]],
+    [dep.morphoOracle, oracleAbi, [nvdaUsd * 10n ** 8n * 10n ** 16n]],
+  ] as const) {
+    const hash = await owner.writeContract({ address: address as Address, abi, functionName: "set", args });
+    await pub.waitForTransactionReceipt({ hash });
+  }
+}
+
+const view = (account: string) =>
+  pub.readContract({ address: dep.planManager as Address, abi: planManagerAbi, functionName: "accountView", args: [account as Address] });
+
+before(async () => {
+  if (skip) return;
+  anvil = spawn(anvilBin!, ["--port", String(PORT), "--timestamp", String(utc(2026, 11, 24, 15)), "--silent"], { stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try {
+      await pub.getBlockNumber();
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  const r = spawnSync(forgeBin!, ["script", "script/DeployLocal.s.sol", "--rpc-url", RPC, "--broadcast"], {
+    cwd: contractsDir,
+    env: { ...process.env, DEPLOYMENT_OUT: "../deployments/e2e.json" },
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  dep = JSON.parse(readFileSync(depFile, "utf8"));
+  keeper = new Keeper({
+    rpcUrl: RPC,
+    privateKey: KEEPER_KEY,
+    planManager: dep.planManager as Address,
+    guardRouter: dep.guardRouter as Address,
+    startBlock: 0n,
+    logWindow: 3n, // tiny on purpose: exercises the windowed scan
+    tickPollMs: 30_000,
+    riskIntervalMs: 300_000,
+    riskIntervalClosingMs: 60_000,
+    port: 0,
+    instance: "e2e",
+    startDelayMs: 0,
+  });
+});
+
+after(() => {
+  anvil?.kill();
+  if (existsSync(depFile)) rmSync(depFile);
+});
+
+test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) => {
+  await t.test("finds onboarded accounts from events", async () => {
+    await keeper.tickRound();
+    assert.ok(keeper.index.accounts.has(dep.alice as Address));
+    assert.ok(keeper.index.accounts.has(dep.twin as Address));
+  });
+
+  await t.test("the due tick was bought, and is not run twice", async () => {
+    const v = await view(dep.alice);
+    assert.equal(v.plan.ticks, 1n, "first round already executed alice's due tick");
+    assert.equal(keeper.status.counts.ticks, 1);
+    const again = await keeper.tickRound();
+    assert.equal(again.sent, 0, "nothing due in the same window");
+  });
+
+  await t.test("healthy positions cost no gas", async () => {
+    // alice borrows $690 against $2,000 of NVDAx: 35% LTV after the 0.20% fee, the Balanced weekday cap
+    const hash = await alice.writeContract({
+      address: dep.planManager as Address,
+      abi: planManagerAbi,
+      functionName: "cashOut",
+      args: [10n * 10n ** 18n, 690n * 10n ** 6n],
+    });
+    await pub.waitForTransactionReceipt({ hash });
+    assert.equal((await view(dep.alice)).ltvPct, 35);
+    const r = await keeper.riskRound();
+    assert.equal(r.sent, 0);
+    assert.deepEqual(r.outcomes, ["healthy"]);
+    assert.equal(await keeper.nextRiskDelay(), 300_000, "Tuesday session: slow cadence");
+  });
+
+  await t.test("cadence turns fast just before CLOSING_SOON", async () => {
+    // Thanksgiving is Thu Nov 26, so Wednesday's close (21:00 UTC) is followed by a holiday: CLOSING_SOON from 19:00
+    await warp(utc(2026, 11, 25, 18, 57));
+    await refreshFeeds();
+    assert.equal(await keeper.nextRiskDelay(), 60_000);
+  });
+
+  await t.test("trims to 25% before the holiday", async () => {
+    await warp(utc(2026, 11, 25, 19, 30));
+    await refreshFeeds();
+    const r = await keeper.riskRound();
+    assert.equal(r.sent, 1, r.outcomes.join(", "));
+    assert.match(r.outcomes[0], /trimmed to 25%: LTV 35% → 2[0-5]%/);
+    const v = await view(dep.alice);
+    assert.ok(v.ltvPct <= 25, `LTV ${v.ltvPct}`);
+    assert.equal(keeper.status.counts.trims, 1);
+    const again = await keeper.riskRound();
+    assert.equal(again.sent, 0, "already at target");
+  });
+
+  await t.test("status reports what happened", () => {
+    const s = keeper.status.toJSON();
+    assert.equal(s.marketState, "CLOSING_SOON");
+    assert.equal(s.accounts, 2);
+    assert.equal(s.withDebt, 1);
+    assert.equal(s.errors.length, 0, JSON.stringify(s.errors));
+    assert.ok(s.actions.some((a) => a.kind === "checkRisk" && a.outcome.startsWith("trimmed")));
+  });
+});

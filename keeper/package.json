@@ -1,0 +1,25 @@
+{
+  "name": "@breakwater/keeper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Breakwater keeper: runs due executeTick calls and checkRisk sweeps (every 5 minutes, every minute in CLOSING_SOON), with a public status page.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "abi": "node scripts/abi.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "viem": "^2.58.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^5.9.3"
+  }
+}
