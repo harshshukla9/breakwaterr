@@ -9,3 +9,4 @@ contracts/broadcast/
 .DS_Store
 # local deploy outputs (contracts/script/DeployLocal.s.sol)
 deployments/*.json
+index.json

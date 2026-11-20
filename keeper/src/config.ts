@@ -22,6 +22,11 @@ export interface KeeperConfig {
   instance: string;
   /** Delay before the first round, so two instances don't fire in lockstep. */
   startDelayMs: number;
+  /** Activity-feed API port (GET /activity, /stats); 0 runs no indexer in this process. */
+  indexerPort: number;
+  /** JSON snapshot of the index, so restarts resume instead of rescanning. */
+  indexerFile?: string;
+  indexerPollMs: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -60,5 +65,8 @@ export function loadConfig(env: Env = process.env): KeeperConfig {
     port: num("PORT", 8080),
     instance: env.INSTANCE ?? "keeper-1",
     startDelayMs: num("START_DELAY_MS", 0),
+    indexerPort: num("INDEXER_PORT", 0),
+    indexerFile: env.INDEXER_FILE,
+    indexerPollMs: num("INDEXER_POLL_MS", 15_000),
   };
 }

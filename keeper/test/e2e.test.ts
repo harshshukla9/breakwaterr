@@ -18,8 +18,9 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
-import { planManagerAbi } from "../src/abi.ts";
+import { planManagerAbi } from "../../sdk/abi.ts";
 import { Keeper } from "../src/keeper.ts";
+import { ActivityIndexer } from "../src/indexer.ts";
 
 const exe = process.platform === "win32" ? ".exe" : "";
 const bin = (name: string) => {
@@ -103,6 +104,8 @@ before(async () => {
     port: 0,
     instance: "e2e",
     startDelayMs: 0,
+    indexerPort: 0,
+    indexerPollMs: 15_000,
   });
 });
 
@@ -169,5 +172,42 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
     assert.equal(s.withDebt, 1);
     assert.equal(s.errors.length, 0, JSON.stringify(s.errors));
     assert.ok(s.actions.some((a) => a.kind === "checkRisk" && a.outcome.startsWith("trimmed")));
+  });
+
+  await t.test("indexer turns the journey into a plain-language feed", async () => {
+    const indexer = new ActivityIndexer({
+      client: pub,
+      planManager: dep.planManager as Address,
+      guardRouter: dep.guardRouter as Address,
+      startBlock: 0n,
+      window: 5n,
+    });
+    assert.ok((await indexer.sync()) > 0);
+    const feed = indexer.query({ account: dep.alice, limit: 500 });
+    const texts = feed.map((x) => x.text);
+    const has = (re: RegExp) => assert.ok(texts.some((x) => re.test(x)), `${re} not in:\n${texts.join("\n")}`);
+    has(/^Limits set: up to \$100\.00 per buy, Balanced profile/);
+    has(/^Deposited \$1,000\.00 into the yield vault$/);
+    has(/^Plan set: \$50\.00 weekly into NVDAx 60% \/ SPYx 40%$/);
+    has(/^Bought 0\.15 NVDAx for \$30\.00$/);
+    has(/^Buy #1 done: spent \$50\.13 including \$0\.13 fee$/);
+    has(/^TradeGuard: allowed \(C1 #1\)$/);
+    has(/^Borrowed \$690\.00 at 35% LTV/);
+    has(/^SessionClock: CLOSING_SOON \(C2 #2\)$/);
+    has(/^LeverageGuard: FORCE_DELEVER to 25% \(C3 #3\)$/);
+    has(/^Trimmed to 25%: LTV 35% → 2\d%/);
+    assert.ok(feed[0].time >= feed[feed.length - 1].time, "newest first");
+    const d = feed.find((x) => x.circuit === "C3" && x.event === "Decision" && x.outputs?.forceDelever === true)!;
+    assert.deepEqual(d.inputs, { currentLtv: 35, postLtv: 35, profile: "Balanced", state: "CLOSING_SOON", fresh: true });
+
+    const st = indexer.stats();
+    assert.equal(st.trims, 1);
+    assert.equal(st.ticks, 1);
+    assert.equal(st.cashOuts, 1);
+    assert.equal(st.guardUnavailable, 0);
+    assert.ok(st.decisions >= 5, `decisions ${st.decisions}`);
+    assert.equal(st.accounts, 2);
+    assert.equal(await indexer.sync(), 0, "resync adds nothing");
+    assert.equal(indexer.query({ account: dep.alice, limit: 2 }).length, 2);
   });
 });
