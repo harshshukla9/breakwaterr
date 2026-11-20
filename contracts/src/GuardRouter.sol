@@ -5,6 +5,7 @@ import {ITapeoutProcessor} from "./interfaces/ITapeout.sol";
 import {HolidayCalendar} from "./HolidayCalendar.sol";
 import {MarketTime} from "./libraries/MarketTime.sol";
 import {Pins} from "./libraries/Pins.sol";
+import {GasGuard} from "./libraries/GasGuard.sol";
 
 /// @title GuardRouter
 /// @notice The only path to a risk-increasing action. Turns chain facts into input bits, asks the TapeOut
@@ -109,9 +110,12 @@ contract GuardRouter {
 
     /// @notice Market state at `ts`, evaluated by C2. CLOSED if the processor fails.
     function marketStateAt(uint256 ts) public view returns (uint8 state, bool ok) {
-        try processor.eval(_ids[CLOCK], clockInputs(ts)) returns (bytes memory out) {
+        bytes memory inp = clockInputs(ts);
+        uint256 g = gasleft();
+        try processor.eval(_ids[CLOCK], inp) returns (bytes memory out) {
             return (uint8(Pins.field(out, 0, 2)), true);
         } catch {
+            GasGuard.check(g);
             return (Pins.CLOSED, false);
         }
     }
@@ -133,9 +137,11 @@ contract GuardRouter {
     {
         uint8 s = marketState();
         bytes memory inp = Pins.tradeGuard(amt, cap, fresh, slipOk, paused(), _open(s), hoursOnly);
+        uint256 g = gasleft();
         try processor.eval(_ids[TRADE], inp) returns (bytes memory out) {
             return (Pins.bit(out, 0), uint8(Pins.field(out, 1, 2)));
         } catch {
+            GasGuard.check(g);
             return (false, Pins.REASON_PAUSED_OR_CLOSED);
         }
     }
@@ -170,10 +176,12 @@ contract GuardRouter {
         if (tripDev) _breakerBeat(account, true, false, false);
         uint8 s = _clockDecision(account);
         bytes memory inp = Pins.tradeGuard(amt, cap, fresh, slipOk, paused(), _open(s), hoursOnly);
+        uint256 g = gasleft();
         try processor.eval(_ids[TRADE], inp) returns (bytes memory out) {
             emit Decision(account, TRADE, _ids[TRADE], inp, out);
             return (Pins.bit(out, 0), uint8(Pins.field(out, 1, 2)));
         } catch {
+            GasGuard.check(g);
             emit GuardUnavailable(account, TRADE, _ids[TRADE]);
             return (false, Pins.REASON_PAUSED_OR_CLOSED);
         }
@@ -188,12 +196,14 @@ contract GuardRouter {
     {
         uint8 s = _clockDecision(account);
         bytes memory inp = Pins.leverageGuard(cur, post, profile, s, fresh);
+        uint256 g = gasleft();
         try processor.eval(_ids[LEVERAGE], inp) returns (bytes memory out) {
             emit Decision(account, LEVERAGE, _ids[LEVERAGE], inp, out);
             allowBorrow = Pins.bit(out, 0) && !paused();
             force = Pins.bit(out, 1);
             target = uint8(Pins.field(out, 2, 2));
         } catch {
+            GasGuard.check(g);
             emit GuardUnavailable(account, LEVERAGE, _ids[LEVERAGE]);
         }
     }
@@ -263,10 +273,12 @@ contract GuardRouter {
 
     function _clockDecision(address account) internal returns (uint8) {
         bytes memory inp = clockInputs(block.timestamp);
+        uint256 g = gasleft();
         try processor.eval(_ids[CLOCK], inp) returns (bytes memory out) {
             emit Decision(account, CLOCK, _ids[CLOCK], inp, out);
             return uint8(Pins.field(out, 0, 2));
         } catch {
+            GasGuard.check(g);
             emit GuardUnavailable(account, CLOCK, _ids[CLOCK]);
             return Pins.CLOSED;
         }
@@ -277,23 +289,27 @@ contract GuardRouter {
         view
         returns (bool allowBorrow, bool force, uint8 target)
     {
-        try processor.eval(_ids[LEVERAGE], Pins.leverageGuard(cur, post, profile, state, fresh)) returns (
-            bytes memory out
-        ) {
+        bytes memory inp = Pins.leverageGuard(cur, post, profile, state, fresh);
+        uint256 g = gasleft();
+        try processor.eval(_ids[LEVERAGE], inp) returns (bytes memory out) {
             allowBorrow = Pins.bit(out, 0) && !paused();
             force = Pins.bit(out, 1);
             target = uint8(Pins.field(out, 2, 2));
-        } catch {}
+        } catch {
+            GasGuard.check(g);
+        }
     }
 
     /// @dev If step() fails, the breaker is treated as tripped for a trip and left unchanged for a reset.
     function _breakerBeat(address account, bool dev, bool guard_, bool reset) internal {
         bytes memory inp = Pins.breaker(dev, guard_, reset);
         bytes memory state = breakerState.length == 0 ? new bytes(1) : breakerState;
+        uint256 g = gasleft();
         try processor.step(_ids[BREAKER], state, inp) returns (bytes memory newState, bytes memory out) {
             emit Decision(account, BREAKER, _ids[BREAKER], inp, out);
             breakerState = newState;
         } catch {
+            GasGuard.check(g);
             emit GuardUnavailable(account, BREAKER, _ids[BREAKER]);
             if (dev || guard_) breakerState = hex"01";
         }

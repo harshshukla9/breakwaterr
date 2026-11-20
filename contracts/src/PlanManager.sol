@@ -12,6 +12,7 @@ import {
 } from "./interfaces/External.sol";
 import {GuardRouter} from "./GuardRouter.sol";
 import {Pins} from "./libraries/Pins.sol";
+import {GasGuard} from "./libraries/GasGuard.sol";
 import {SafeTransfer} from "./libraries/SafeTransfer.sol";
 
 /// @title PlanManager
@@ -305,9 +306,12 @@ contract PlanManager {
             l.fresh = l.fresh && f;
             l.minOut[i] = fair * (BPS - MAX_SLIPPAGE_BPS) / BPS;
             uint256 q;
+            uint256 g = gasleft();
             try swapper.quote(address(usdc), p.tokens[i], a) returns (uint256 q_) {
                 q = q_;
-            } catch {}
+            } catch {
+                GasGuard.check(g);
+            }
             if (q < l.minOut[i] || q == 0) l.slipOk = false;
             if (q > 0 && fair > 0 && _deviates(q, fair)) l.tripDev = true; // a failed quote only skips
         }
@@ -315,9 +319,11 @@ contract PlanManager {
 
     function _buyLeg(address account, address token, uint256 amountIn, uint256 minOut) internal {
         usdc.forceApprove(address(swapper), amountIn);
+        uint256 g = gasleft();
         try swapper.swap(address(usdc), token, amountIn, minOut, account) returns (uint256 out) {
             emit Bought(account, token, amountIn, out);
         } catch {
+            GasGuard.check(g);
             usdc.forceApprove(address(swapper), 0);
             emit LegFailed(account, token, amountIn);
         }
@@ -454,8 +460,10 @@ contract PlanManager {
         sold = _ceilDiv(sold * BPS, BPS - MAX_SLIPPAGE_BPS);
         (,, uint128 coll) = morpho.position(marketId, account);
         if (sold > coll) sold = coll;
+        uint256 g = gasleft();
         try this.sellAndRepay(account, sold, x, pct == 0) {}
         catch (bytes memory reason) {
+            GasGuard.check(g);
             sold = 0;
             emit TrimIncomplete(account, reason);
         }
@@ -555,11 +563,13 @@ contract PlanManager {
     function _oracleOut(address token, uint256 usdcIn) internal view returns (uint256 out, bool fresh) {
         Asset memory a = assets[token];
         if (address(a.feed) == address(0)) return (0, false);
+        uint256 g = gasleft();
         try a.feed.latestRoundData() returns (uint80, int256 answer, uint256, uint256 updatedAt, uint80) {
             if (answer <= 0) return (0, false);
             fresh = updatedAt + a.heartbeat + ORACLE_GRACE >= block.timestamp;
             out = usdcIn * (10 ** a.decimals) * (10 ** a.feed.decimals()) / (uint256(answer) * usdcUnit);
         } catch {
+            GasGuard.check(g);
             return (0, false);
         }
     }
