@@ -2,17 +2,11 @@
 // keeper behaves the same on a time-warped fork as on mainnet.
 
 export const MarketState = { SESSION: 0, EXTENDED: 1, CLOSING_SOON: 2, CLOSED: 3 } as const;
-export const marketStateName = ["SESSION", "EXTENDED", "CLOSING_SOON", "CLOSED"] as const;
-
-export const SkipReason: Record<number, string> = {
-  0: "ok",
-  1: "over cap",
-  2: "oracle stale or slippage",
-  3: "paused or market closed",
-  4: "not enough cash in vault",
-};
-
-export const TrimTarget: Record<number, string> = { 0: "none", 1: "25%", 2: "15%", 3: "repay all" };
+export {
+  MARKET_STATES as marketStateName,
+  SKIP_REASONS as SkipReason,
+  TRIM_TARGETS as TrimTarget,
+} from "../../sdk/decode.ts";
 
 /** The subset of PlanManager.accountView the keeper reads. */
 export interface AccountSnapshot {

@@ -1,5 +1,5 @@
 import type { Address, PublicClient } from "viem";
-import { planManagerAbi } from "./abi.ts";
+import { planManagerAbi } from "../../sdk/abi.ts";
 
 /** Events that put an account on the keeper's list. Accounts are never dropped: one view call each is cheap. */
 const DISCOVERY = new Set(["Configured", "PlanSet", "CashedOut"]);

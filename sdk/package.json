@@ -1,0 +1,8 @@
+{
+  "name": "@breakwater/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dependency-free shared code: generated ABIs and decoders for Breakwater's on-chain values. Imported by relative path from keeper/, app/ and the DeWEB edition.",
+  "type": "module",
+  "license": "MIT"
+}

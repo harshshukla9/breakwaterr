@@ -15,7 +15,7 @@ import {
   type WalletClient,
 } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { guardRouterAbi, planManagerAbi } from "./abi.ts";
+import { guardRouterAbi, planManagerAbi } from "../../sdk/abi.ts";
 import { AccountIndex } from "./accounts.ts";
 import type { KeeperConfig } from "./config.ts";
 import {
