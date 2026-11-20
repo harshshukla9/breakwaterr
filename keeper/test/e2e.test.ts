@@ -21,6 +21,8 @@ import { foundry } from "viem/chains";
 import { planManagerAbi } from "../../sdk/abi.ts";
 import { Keeper } from "../src/keeper.ts";
 import { ActivityIndexer } from "../src/indexer.ts";
+import { clockState } from "../../sdk/market.ts";
+import { guardRouterAbi } from "../../sdk/abi.ts";
 
 const exe = process.platform === "win32" ? ".exe" : "";
 const bin = (name: string) => {
@@ -209,5 +211,21 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
     assert.equal(st.accounts, 2);
     assert.equal(await indexer.sync(), 0, "resync adds nothing");
     assert.equal(indexer.query({ account: dep.alice, limit: 2 }).length, 2);
+  });
+
+  await t.test("sdk clock matches the SessionClock circuit slot by slot", async () => {
+    const calAbi = parseAbi(["function lookup(uint256 day) view returns (bool, bool, bool)"]);
+    const flags = new Map<number, { holToday: boolean; holTomorrow: boolean; earlyClose: boolean }>();
+    const start = Number(utc(2026, 11, 21, 0));
+    for (let ts = start; ts < start + 14 * 86400; ts += 1800) {
+      const day = Math.floor(ts / 86400);
+      if (!flags.has(day)) {
+        const [holToday, holTomorrow, earlyClose] = await pub.readContract({ address: dep.calendar as Address, abi: calAbi, functionName: "lookup", args: [BigInt(day)] });
+        flags.set(day, { holToday, holTomorrow, earlyClose });
+      }
+      const [onChain, ok] = await pub.readContract({ address: dep.guardRouter as Address, abi: guardRouterAbi, functionName: "marketStateAt", args: [BigInt(ts)] });
+      assert.ok(ok);
+      assert.equal(clockState(ts, flags.get(day)!), onChain, new Date(ts * 1000).toISOString());
+    }
   });
 });
