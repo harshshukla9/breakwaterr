@@ -1,0 +1,73 @@
+# Breakwater
+
+A one-click autopilot for tokenized US stocks (xStocks) on X Layer. Each buy, borrow and deleverage is
+approved by TapeOut guard circuits whose rules are hardwired in gates, so no backend can change them.
+
+- **Autopilot:** set a USDC amount, a basket of up to 3 xStocks and a cadence once. Keepers run the buys,
+  and anyone can call them.
+- **Idle yield:** cash waiting for the next buy sits in the Morpho USDC vault.
+- **Cash out without selling:** borrow USDC against your xStocks, capped by LeverageGuard.
+- **Breakwater guard:** on-chain circuits enforce LTV caps, oracle freshness and a market-hours rule that
+  deleverages before weekends and holidays.
+- **Exits are never gated:** withdraw, repay and close-all skip the guard. They work with the processor dead.
+
+Product spec: [docs/PRD.md](docs/PRD.md). Build status and decisions: [docs/STATUS.md](docs/STATUS.md).
+Built for X Layer TapeOut Accelerate (Build X series). The repo was started on Nov 21, 2026.
+
+## Repo layout
+
+| Path | What |
+| --- | --- |
+| `circuits/` | Gate-level toolchain (TypeScript, no runtime deps): NAND/LATCH builder, TAP-02 encoder and simulator, circuits C1 to C4, exhaustive tests. `npm run build` writes `build/circuits.json`. |
+| `contracts/` | Foundry project: `GuardRouter`, `PlanManager`, `HolidayCalendar`, `BreakwaterAccount` (EIP-7702 delegate), libraries, mocks, unit tests, an X Layer fork test, tape-out and deploy scripts. |
+| `docs/` | PRD and status. |
+
+## Guard circuits
+
+| ID | Circuit | Kind | Pins (in/out) | Gates | Rule |
+| --- | --- | --- | --- | --- | --- |
+| C1 | TradeGuard | `eval` | 17 / 3 | 51 NAND | ALLOW = amt ≤ cap ∧ fresh ∧ slip_ok ∧ ¬paused ∧ (open ∨ ¬hours_only) |
+| C2 | SessionClock | `eval` | 13 / 2 | 98 NAND | SESSION / EXTENDED / CLOSING_SOON / CLOSED from UTC day, slot, DST and NYSE calendar |
+| C3 | LeverageGuard | `eval` | 19 / 4 | 135 NAND | Borrow cap 35% / 25% (Balanced), 23% / 15% (Boost), 40% hard cap, 3-point hysteresis |
+| C4 | Breaker | `step` | 3 / 1 | 7 NAND + 1 LATCH | Latched pause on >5% oracle/DEX deviation or guardian; 1-hour reset cooldown |
+
+The bit layout is shared by `circuits/src/circuits.ts` and `contracts/src/libraries/Pins.sol`.
+
+Verified on an X Layer mainnet fork (processor `0x57F3…A355`): all four circuits tape out, and the real
+processor's answers match the reference rules. Measured `eval` gas: LeverageGuard about 344k, SessionClock
+about 246k. Tape-out cost at the current prices is about 0.036 OKB plus gas: 292 transistors at 0.0001 OKB,
+a 0.00066 OKB mint fee per transistor type, and a 0.0013 OKB tape-out fee per circuit.
+
+## Run it
+
+Requirements: Node 23.6 or later, and [Foundry](https://book.getfoundry.sh/).
+
+```sh
+git clone --recurse-submodules <repo>
+cd circuits && npm install && npm run check   # typecheck, exhaustive tests (2^17, 2^13, 2^19 inputs), build
+cd ../contracts && forge test                 # unit tests on a TAP-02 mock processor
+XLAYER_RPC=https://rpc.xlayer.tech forge test --match-path "test/fork/*"   # real processor, on a fork
+```
+
+Tape out and deploy (mainnet, small caps only: the contracts are unaudited):
+
+```sh
+forge script script/TapeOut.s.sol --rpc-url xlayer --broadcast --account <keystore>
+# then set PROCESSOR, C1..C4, OWNER, GUARDIAN, TREASURY, VAULT, MORPHO, SWAP_ADAPTER, MARKET_* and:
+forge script script/Deploy.s.sol --rpc-url xlayer --broadcast --account <keystore>
+```
+
+## Submission details
+
+| Item | Value |
+| --- | --- |
+| Processor | to be filled after mainnet tape-out |
+| Circuit IDs C1 to C4 | to be filled after mainnet tape-out |
+| GuardRouter / PlanManager | to be filled after deploy |
+| App / DeWEB edition | to be filled after deploy |
+
+Not offered to US persons. The contracts are unaudited, so use small amounts.
+
+## License
+
+MIT. The TAP-02 conformance vectors in `circuits/test/vectors/` come from the Fusebox repository (MIT).
