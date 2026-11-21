@@ -256,6 +256,8 @@ export class ActivityIndexer {
       }
       case "CashedOut":
         return `Borrowed ${usd(big("borrowed"))} at ${a.postLtv}% LTV (fee ${usd(big("fee"))})`;
+      case "Boosted":
+        return `Boosted: borrowed ${usd(big("borrowed"))} to buy ${trim(formatUnits(big("collateralBought"), 18))} more collateral, now ${a.postLtv}% LTV`;
       case "Trimmed":
         return (
           `Trimmed to ${TRIM_TARGETS[Number(a.target)]}: LTV ${a.ltvBefore}% → ${a.ltvAfter}%, ` +

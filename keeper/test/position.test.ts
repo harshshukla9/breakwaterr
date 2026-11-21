@@ -33,3 +33,11 @@ test("trim rule and max borrow", () => {
   assert.ok(p.ltvAfter <= 35);
   assert.equal(maxBorrow(800_000_000n, 2_000_000_000n, 35), 0n);
 });
+
+test("boost preview matches the contract test case", async () => {
+  const { previewBoost } = await import("../../sdk/position.ts");
+  const b = previewBoost({ debt: 0n, collateral: 10n * 10n ** 18n, oraclePrice: price200, amount: 460_000_000n });
+  assert.equal(b.fee, 920_000n);
+  assert.equal(b.ltvAfter, 19, "the guard's worst-case LTV for test_boost_buysCollateralWithBorrowedUsdc");
+  assert.ok(b.exposure > 1.2 && b.exposure < 1.3, `exposure ${b.exposure}`);
+});

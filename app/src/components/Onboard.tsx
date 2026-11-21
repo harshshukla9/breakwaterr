@@ -61,16 +61,17 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
         <label>Risk profile</label>
         <div className="seg" role="radiogroup">
           {PROFILES.map((p, i) => (
-            <button key={p} className={profile === i ? "on" : ""} disabled={i === 2} onClick={() => setProfile(i)} role="radio" aria-checked={profile === i}>
+            <button key={p} className={profile === i ? "on" : ""} onClick={() => setProfile(i)} role="radio" aria-checked={profile === i}>
               {p}
-              {i === 2 ? " (soon)" : ""}
             </button>
           ))}
         </div>
         <p className="small mut" style={{ marginTop: 6 }}>
           {profile === 0
             ? "Safe: buys only, never borrows."
-            : "Balanced: you may cash out up to 35% LTV on weekdays; LeverageGuard trims to 25% before weekends and holidays."}
+            : profile === 1
+              ? "Balanced: you may cash out up to 35% LTV on weekdays; LeverageGuard trims to 25% before weekends and holidays."
+              : "Boost: borrow to buy more of your xStock, up to 1.3x exposure (23% LTV) while the market is open; trimmed to 15% before weekends and holidays."}
         </p>
       </div>
       <details>

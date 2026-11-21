@@ -90,3 +90,27 @@ export function maxBorrow(debt: bigint, value: bigint, cap: number): bigint {
   if (room <= 0n) return 0n;
   return (room * BPS) / (BPS + ORIGINATION_FEE_BPS);
 }
+
+export const MAX_SLIPPAGE_BPS = 50n; // PlanManager.MAX_SLIPPAGE_BPS
+
+/**
+ * PlanManager.boost as the guard sees it: the new collateral is valued at the guaranteed minimum (oracle price
+ * less max slippage), so the previewed LTV is the worst case LeverageGuard checks.
+ */
+export function previewBoost(p: { debt: bigint; collateral: bigint; oraclePrice: bigint; amount: bigint }) {
+  const fee = (p.amount * ORIGINATION_FEE_BPS) / BPS;
+  const value = collateralValue(p.collateral, p.oraclePrice);
+  const added = (p.amount * (BPS - MAX_SLIPPAGE_BPS)) / BPS; // USDC value of minOut
+  const debtAfter = p.debt + p.amount + fee;
+  const valueAfter = value + added;
+  const equity = valueAfter > debtAfter ? valueAfter - debtAfter : 0n;
+  return {
+    fee,
+    debtAfter,
+    valueAfter,
+    ltvBefore: ltvPct(p.debt, value),
+    ltvAfter: ltvPct(debtAfter, valueAfter),
+    /** Exposure as value / equity, e.g. 1.3 for 1.3x. */
+    exposure: equity === 0n ? Infinity : Number((valueAfter * 1000n) / equity) / 1000,
+  };
+}

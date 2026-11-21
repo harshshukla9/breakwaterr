@@ -101,6 +101,7 @@ contract PlanManager {
     event Bought(address indexed account, address indexed token, uint256 usdcIn, uint256 amountOut);
     event LegFailed(address indexed account, address indexed token, uint256 usdcIn);
     event CashedOut(address indexed account, uint256 collateralSupplied, uint256 borrowed, uint256 fee, uint8 postLtv);
+    event Boosted(address indexed account, uint256 borrowed, uint256 collateralBought, uint256 fee, uint8 postLtv);
     event Trimmed(address indexed account, uint8 target, uint8 ltvBefore, uint8 ltvAfter, uint256 repaidFromVault, uint256 collateralSold);
     event TrimIncomplete(address indexed account, bytes reason);
     event Repaid(address indexed account, uint256 assets);
@@ -357,6 +358,56 @@ contract PlanManager {
             usdc.safeTransfer(account, amount);
         }
         emit CashedOut(account, collateral, amount, fee, post);
+    }
+
+    /// @notice Boost (BRW-2): borrow `amount` USDC, buy the market's xStock with it and supply that as collateral,
+    ///         in one transaction. TradeGuard gates the purchase as a market-hours-only trade (so CLOSING_SOON and
+    ///         CLOSED are refused, as are stale prices, bad quotes, a tripped breaker and amounts over the per-tick
+    ///         cap); LeverageGuard then caps the post-action LTV at the Boost limit, 23% on weekdays: 1.3x exposure.
+    function boost(uint256 amount) external nonReentrant {
+        address account = msg.sender;
+        Config memory c = configOf[account];
+        if (c.profile != Pins.BOOST || amount == 0) revert BadConfig();
+        MarketParams memory mp = _market;
+        morpho.accrueInterest(mp);
+
+        (uint256 fair, bool fresh) = _oracleOut(mp.collateralToken, amount);
+        uint256 minOut = fair * (BPS - MAX_SLIPPAGE_BPS) / BPS;
+        uint256 q;
+        uint256 g = gasleft();
+        try swapper.quote(address(usdc), mp.collateralToken, amount) returns (uint256 q_) {
+            q = q_;
+        } catch {
+            GasGuard.check(g);
+        }
+        bool slipOk = q > 0 && q >= minOut;
+        (bool trade,) = guard.tradeCheck(
+            account,
+            _bucketUp(amount),
+            _bucketDown(c.maxPerTick),
+            fresh,
+            slipOk,
+            q > 0 && fair > 0 && _deviates(q, fair),
+            true
+        );
+        if (!trade) revert GuardDenied(0);
+
+        uint256 fee = amount * ORIGINATION_FEE_BPS / BPS;
+        (uint256 debt,, uint256 value) = _position(account);
+        // value the new collateral at the guaranteed minimum, so the guard sees the worst case
+        uint256 added = minOut * IMorphoOracle(mp.oracle).price() / 1e36;
+        uint8 post = _ltvPct(debt + amount + fee, value + added);
+        (bool allow,,) = guard.leverageCheck(account, _ltvPct(debt, value), post, Pins.BOOST, fresh);
+        if (!allow) revert GuardDenied(post);
+
+        morpho.borrow(mp, amount + fee, 0, account, address(this));
+        usdc.safeTransfer(treasury, fee);
+        usdc.forceApprove(address(swapper), amount);
+        uint256 out = swapper.swap(address(usdc), mp.collateralToken, amount, minOut, address(this));
+        IERC20(mp.collateralToken).forceApprove(address(morpho), out);
+        morpho.supplyCollateral(mp, out, account, "");
+        (uint256 d2,, uint256 v2) = _position(account);
+        emit Boosted(account, amount, out, fee, _ltvPct(d2, v2));
     }
 
     /// @notice Permissionless (GRD-2). If LeverageGuard orders FORCE_DELEVER, repay from vault cash first,

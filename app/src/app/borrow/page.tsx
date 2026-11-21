@@ -7,6 +7,7 @@ import { guardRouterAbi, planManagerAbi } from "@sdk/abi.ts";
 import { CAPS, maxBorrow, previewCashOut, priceToUsd, wouldTrim } from "@sdk/position.ts";
 import { nextWhere, weekendCaps } from "@sdk/market.ts";
 import { safeParse } from "@/components/Onboard";
+import { BoostCard } from "@/components/BoostCard";
 import { Bar, TxStatus } from "@/components/ui";
 import { publicClient } from "@/lib/chain";
 import { cfg } from "@/lib/config";
@@ -22,9 +23,13 @@ export default function BorrowPage() {
   const now = useChainNow();
   const acct = useAccountData(w.address, meta);
   const v = acct.data?.view;
-  const { tx, run, busy } = useTx(acct.refresh);
   const [add, setAdd] = useState("");
   const [borrow, setBorrow] = useState("");
+  const { tx, run, busy } = useTx(() => {
+    setAdd("");
+    setBorrow("");
+    acct.refresh();
+  });
 
   const nextWeekend = usePoll(now !== undefined ? () => nextWhere(now, dayFlags, weekendCaps) : undefined, [now === undefined ? 0 : Math.floor(now / 600)], 60_000).data;
 
@@ -83,6 +88,7 @@ export default function BorrowPage() {
 
   return (
     <div className="grid g2">
+      {v.config.profile === 2 && acct.data && <BoostCard meta={meta} market={market} data={acct.data} onDone={acct.refresh} />}
       <div className="card stack">
         <h2>Borrow USDC without selling</h2>
         <p className="mut">

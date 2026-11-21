@@ -214,14 +214,13 @@ export default function PlanPage() {
             </div>
             <div className="seg">
               {PROFILES.map((p, i) => (
-                <button key={p} className={profile === i ? "on" : ""} disabled={i === 2 || (i === 0 && v.debt > 0n)} onClick={() => setProfile(i)}>
+                <button key={p} className={profile === i ? "on" : ""} disabled={i === 0 && v.debt > 0n} onClick={() => setProfile(i)}>
                   {p}
-                  {i === 2 ? " (soon)" : ""}
                 </button>
               ))}
             </div>
-            {v.config.profile === 0 && profile === 1 && (
-              <p className="small mut">To cash out later, Balanced also needs the collateral allowance and Morpho authorization from setup.</p>
+            {v.config.profile === 0 && (profile ?? 0) > 0 && (
+              <p className="small mut">Borrowing also needs the collateral allowance and Morpho authorization, which setup grants only to borrowing profiles.</p>
             )}
           </div>
         </details>
