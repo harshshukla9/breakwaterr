@@ -31,6 +31,8 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.0
       - run: forge build --sizes
       - run: forge test
       - name: Fork tests against X Layer mainnet
@@ -49,6 +51,8 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -62,6 +66,8 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
