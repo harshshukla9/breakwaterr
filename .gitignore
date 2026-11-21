@@ -10,3 +10,8 @@ contracts/broadcast/
 # local deploy outputs (contracts/script/DeployLocal.s.sol)
 deployments/*.json
 index.json
+
+# app build output
+app/.next/
+app/out/
+*.tsbuildinfo

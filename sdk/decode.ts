@@ -37,7 +37,7 @@ export const CIRCUITS: CircuitInfo[] = [
     name: "TradeGuard",
     kind: "eval",
     rule:
-      "A scheduled buy goes ahead only if it is within your per-tick cap, the price feed is fresh, the DEX quote is " +
+      "A scheduled buy goes ahead only if it is within your per-buy cap, the price feed is fresh, the DEX quote is " +
       "within 0.5% of the oracle, and the breaker is not tripped. Plans set to market hours also wait for the open.",
   },
   {
