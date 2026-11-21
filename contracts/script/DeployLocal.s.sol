@@ -3,7 +3,9 @@ pragma solidity ^0.8.28;
 
 import {Script} from "forge-std/Script.sol";
 import {MockProcessor} from "../test/mocks/MockProcessor.sol";
-import {MockERC20, MockVault, MockFeed, MockMorphoOracle, MockMorpho, MockSwap} from "../test/mocks/Mocks.sol";
+import {
+    MockERC20, MockVault, MockFeed, MockMorphoOracle, MockMorpho, MockSwap, MockTapeSend
+} from "../test/mocks/Mocks.sol";
 import {HolidayCalendar} from "../src/HolidayCalendar.sol";
 import {GuardRouter} from "../src/GuardRouter.sol";
 import {PlanManager} from "../src/PlanManager.sol";
@@ -43,6 +45,7 @@ contract DeployLocal is Script {
         MockMorphoOracle morphoOracle;
         MockMorpho morpho;
         MockSwap swap;
+        MockTapeSend tapesend;
     }
 
     function run() external {
@@ -101,6 +104,7 @@ contract DeployLocal is Script {
         s.pm.listAsset(address(s.nvda), IAggregatorV3(address(s.feedN)), 1 days, 1e6);
         s.pm.listAsset(address(s.spy), IAggregatorV3(address(s.feedS)), 1 days, 1e6);
         s.account = new BreakwaterAccount();
+        s.tapesend = new MockTapeSend();
     }
 
     /// @dev Same calls as the onboarding batch, then a $50 weekly plan, NVDAx 60 / SPYx 40.
@@ -149,6 +153,7 @@ contract DeployLocal is Script {
         vm.serializeAddress(o, "feedS", address(s.feedS));
         vm.serializeAddress(o, "morphoOracle", address(s.morphoOracle));
         vm.serializeAddress(o, "morpho", address(s.morpho));
+        vm.serializeAddress(o, "tapesend", address(s.tapesend));
         string memory out = vm.serializeAddress(o, "swap", address(s.swap));
         vm.writeJson(out, vm.envOr("DEPLOYMENT_OUT", string("../deployments/local.json")));
     }

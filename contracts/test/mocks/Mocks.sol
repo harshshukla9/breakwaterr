@@ -312,3 +312,18 @@ contract MockSwap {
         MockERC20(tout).mint(r, out);
     }
 }
+
+/// @notice TapeSend hub stand-in: records each message as an event.
+contract MockTapeSend {
+    event Sent(uint256 indexed id, address circuits, uint256 tokenId, bytes32 indexed to, bytes32 ref, bytes payload);
+
+    uint256 public count;
+
+    function send(address circuits, uint256 tokenId, bytes32 to, bytes32 ref, bytes calldata payload)
+        external
+        returns (uint256 id)
+    {
+        id = ++count;
+        emit Sent(id, circuits, tokenId, to, ref, payload);
+    }
+}

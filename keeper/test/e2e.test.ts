@@ -11,7 +11,9 @@ import {
   createPublicClient,
   createTestClient,
   createWalletClient,
+  hexToString,
   http,
+  pad,
   parseAbi,
   type Address,
   type Hex,
@@ -109,6 +111,7 @@ before(async () => {
     startDelayMs: 0,
     indexerPort: 0,
     indexerPollMs: 15_000,
+    tapesend: { hub: dep.tapesend as Address, processor: dep.processor as Address, circuitId: 2n },
   });
 });
 
@@ -164,6 +167,15 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
     const v = await view(dep.alice);
     assert.ok(v.ltvPct <= 25, `LTV ${v.ltvPct}`);
     assert.equal(keeper.status.counts.trims, 1);
+    const sent = await pub.getContractEvents({
+      address: dep.tapesend as Address,
+      abi: parseAbi(["event Sent(uint256 indexed id, address circuits, uint256 tokenId, bytes32 indexed to, bytes32 ref, bytes payload)"]),
+      fromBlock: 0n,
+    });
+    assert.equal(sent.length, 1, "one TapeSend alert for the trim");
+    assert.equal(sent[0].args.to, pad(dep.alice as Address).toLowerCase());
+    assert.equal(sent[0].args.tokenId, 2n);
+    assert.match(hexToString(sent[0].args.payload!), /"kind":"trim".*trimmed to 25%/);
     const again = await keeper.riskRound();
     assert.equal(again.sent, 0, "already at target");
   });

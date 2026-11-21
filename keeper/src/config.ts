@@ -27,6 +27,11 @@ export interface KeeperConfig {
   /** JSON snapshot of the index, so restarts resume instead of rescanning. */
   indexerFile?: string;
   indexerPollMs: number;
+  /**
+   * Optional TapeSend alert after each trim (NTF-1): the hub, and the circuit (processor + token id) whose
+   * container sends it. The keeper key must be allowed to send for that container.
+   */
+  tapesend?: { hub: Address; processor: Address; circuitId: bigint };
 }
 
 type Env = Record<string, string | undefined>;
@@ -68,5 +73,12 @@ export function loadConfig(env: Env = process.env): KeeperConfig {
     indexerPort: num("INDEXER_PORT", 0),
     indexerFile: env.INDEXER_FILE,
     indexerPollMs: num("INDEXER_POLL_MS", 15_000),
+    tapesend: env.TAPESEND_HUB
+      ? {
+          hub: getAddress(env.TAPESEND_HUB),
+          processor: getAddress(req(env, "TAPESEND_PROCESSOR")),
+          circuitId: BigInt(req(env, "TAPESEND_CIRCUIT")),
+        }
+      : undefined,
   };
 }

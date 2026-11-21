@@ -7,7 +7,10 @@ import {
   formatEther,
   formatUnits,
   http,
+  pad,
+  parseAbi,
   parseEventLogs,
+  stringToHex,
   type Address,
   type Chain,
   type Hash,
@@ -32,6 +35,10 @@ import { Status } from "./status.ts";
 /** Reverts that mean another keeper (or the user) changed the state first. Not an error. */
 const RACE_ERRORS = new Set(["NotDue", "NoPlan", "SessionExpired", "Locked"]);
 const READ_CONCURRENCY = 8;
+/** TapeSend hub (selector checked against the X Layer implementation behind the hub's proxy). */
+const tapesendAbi = parseAbi([
+  "function send(address circuits, uint256 tokenId, bytes32 to, bytes32 ref, bytes payload) returns (uint256)",
+]);
 const USDC_DECIMALS = 6;
 
 export interface RoundResult {
@@ -218,6 +225,7 @@ export class Keeper {
       const outcome = this.summarise(receipt.logs, account);
       s.action({ chainTime: s.chainTime, kind: fn, account, outcome, tx });
       console.log(`[${s.instance}] ${fn} ${account}: ${outcome} (${tx})`);
+      if (fn === "checkRisk" && outcome.startsWith("trimmed")) await this.alert(account, tx, outcome);
       return { sent: true, outcome, tx };
     } catch (err) {
       const name = revertName(err);
@@ -228,6 +236,27 @@ export class Keeper {
       s.counts.failed++;
       s.error(err);
       return { sent: false, outcome: "send failed" };
+    }
+  }
+
+  /** Sends a TapeSend message to the trimmed account, if configured. Failures are recorded, never fatal. */
+  private async alert(account: Address, tx: Hash, outcome: string): Promise<void> {
+    const t = this.cfg.tapesend;
+    if (!t) return;
+    try {
+      const payload = stringToHex(JSON.stringify({ app: "breakwater", kind: "trim", account, tx, text: `Breakwater ${outcome} before the market closes.` }));
+      const { request } = await this.pub.simulateContract({
+        account: this.account,
+        address: t.hub,
+        abi: tapesendAbi,
+        functionName: "send",
+        args: [t.processor, t.circuitId, pad(account), tx, payload],
+        chain: await this.getChain(),
+      });
+      const hash = await this.wallet.writeContract({ ...request, account: this.account, chain: await this.getChain() });
+      this.status.action({ chainTime: this.status.chainTime, kind: "checkRisk", account, outcome: "TapeSend alert sent", tx: hash });
+    } catch (err) {
+      this.status.error(err);
     }
   }
 
