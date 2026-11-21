@@ -15,3 +15,4 @@ index.json
 app/.next/
 app/out/
 *.tsbuildinfo
+deweb/dist/

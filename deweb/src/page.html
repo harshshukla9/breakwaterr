@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breakwater lite: served from X Layer</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Breakwater <span class="mut">lite edition</span></h1>
+    <p class="mut">This page is stored on X Layer and served through DeWEB. It has no servers behind it: everything you see is read from the chain through your own wallet.</p>
+    <p><span class="pill" id="chain">No wallet</span> <span class="pill" id="market">…</span> <button id="switch" class="ghost" hidden>Switch network</button></p>
+  </header>
+
+  <section class="card">
+    <button id="connect">Connect wallet</button>
+    <div id="acct" hidden>
+      <p class="mut">Account <code id="who"></code></p>
+      <table id="pos"></table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Exits, never gated</h2>
+    <p class="mut">These calls skip the guard circuits by design. They work even if the keeper, the circuits or the main app are down.</p>
+    <div class="row">
+      <button id="withdraw" disabled>Withdraw all cash</button>
+      <button id="repay" disabled>Repay all debt from wallet</button>
+    </div>
+    <label class="check" id="sellrow" hidden><input type="checkbox" id="sell"> Vault cash does not cover the debt: sell enough collateral to repay the rest</label>
+    <div class="row">
+      <button id="close" class="danger">Close everything</button>
+      <button id="pause" class="ghost" disabled>Pause plan</button>
+      <button id="revoke" class="ghost">Revoke keeper access</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Run the keeper yourself</h2>
+    <p class="mut">Scheduled buys and pre-weekend trims are permissionless calls. If our keeper stops, anyone can run them for any account, and the circuits still decide.</p>
+    <input id="target" placeholder="Account address" spellcheck="false">
+    <div class="row">
+      <button id="tick" class="ghost">Run due buy (executeTick)</button>
+      <button id="risk" class="ghost">Run risk check (checkRisk)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Guard rules</h2>
+    <div id="rules" class="mut">Connect a wallet to read the circuit IDs from the chain.</div>
+  </section>
+
+  <section class="card">
+    <h2>Log</h2>
+    <ul id="log"></ul>
+  </section>
+  <p class="mut small">Not offered to US persons. The contracts are unaudited, so use small amounts.</p>
+</main>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

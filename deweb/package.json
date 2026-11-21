@@ -1,0 +1,21 @@
+{
+  "name": "@breakwater/deweb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Breakwater lite edition for DeWEB: one self-contained HTML page with no off-chain references. It reads and writes through the visitor's own wallet.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "publish:plan": "node publish.mjs",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "viem": "^2.58.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
