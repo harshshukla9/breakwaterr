@@ -28,7 +28,8 @@ const exe = process.platform === "win32" ? ".exe" : "";
 const bin = (name: string) => {
   const dir = process.env.FOUNDRY_BIN ?? join(homedir(), ".foundry", "bin");
   const p = join(dir, name + exe);
-  return existsSync(p) ? p : undefined;
+  if (existsSync(p)) return p;
+  return spawnSync(name, ["--version"]).status === 0 ? name : undefined; // on PATH (CI)
 };
 const anvilBin = bin("anvil");
 const forgeBin = bin("forge");
