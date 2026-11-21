@@ -14,7 +14,8 @@ import {IERC4626, IMorpho, ISwapAdapter, IAggregatorV3, MarketParams} from "../s
 
 /// @notice Local stack for the keeper, the app and the time-compressed demo: a TAP-02 mock processor with
 ///         C1 to C4 taped out from circuits/build, mock USDC / xStocks / vault / Morpho / DEX, and Breakwater.
-///         Onboards two accounts the way the 7702 batch does (alice: Balanced, twin: unguarded control).
+///         Onboards alice the way the 7702 batch does (Balanced, $50 weekly plan) and funds the twin, the
+///         unguarded control for the demo: a plain Morpho user with no Breakwater setup.
 ///         Writes every address to deployments/local.json.
 ///
 ///   anvil --timestamp <ts>
@@ -54,8 +55,11 @@ contract DeployLocal is Script {
         Stack memory s = _deploy(owner);
         vm.stopBroadcast();
 
-        _onboard(s, aliceKey, Pins.BALANCED, true);
-        _onboard(s, twinKey, Pins.BALANCED, false);
+        _onboard(s, aliceKey, Pins.BALANCED);
+        vm.startBroadcast(twinKey);
+        s.usdc.mint(vm.addr(twinKey), 2_000e6);
+        s.nvda.mint(vm.addr(twinKey), 10e18);
+        vm.stopBroadcast();
 
         _write(s, owner, vm.addr(aliceKey), vm.addr(twinKey));
     }
@@ -99,8 +103,8 @@ contract DeployLocal is Script {
         s.account = new BreakwaterAccount();
     }
 
-    /// @dev Same calls as the onboarding batch. `guarded` accounts also get a $50 weekly plan, NVDAx 60 / SPYx 40.
-    function _onboard(Stack memory s, uint256 key, uint8 profile, bool guarded) internal {
+    /// @dev Same calls as the onboarding batch, then a $50 weekly plan, NVDAx 60 / SPYx 40.
+    function _onboard(Stack memory s, uint256 key, uint8 profile) internal {
         address who = vm.addr(key);
         vm.startBroadcast(key);
         s.usdc.mint(who, 2_000e6);
@@ -111,15 +115,13 @@ contract DeployLocal is Script {
         s.morpho.setAuthorization(address(s.pm), true);
         s.pm.configure(uint64(block.timestamp + 90 days), 100e6, profile);
         s.pm.deposit(1_000e6);
-        if (guarded) {
-            address[] memory tokens = new address[](2);
-            tokens[0] = address(s.nvda);
-            tokens[1] = address(s.spy);
-            uint16[] memory weights = new uint16[](2);
-            weights[0] = 6_000;
-            weights[1] = 4_000;
-            s.pm.setPlan(tokens, weights, 50e6, 7 days, 0, false);
-        }
+        address[] memory tokens = new address[](2);
+        tokens[0] = address(s.nvda);
+        tokens[1] = address(s.spy);
+        uint16[] memory weights = new uint16[](2);
+        weights[0] = 6_000;
+        weights[1] = 4_000;
+        s.pm.setPlan(tokens, weights, 50e6, 7 days, 0, false);
         vm.stopBroadcast();
     }
 

@@ -9,7 +9,7 @@ import { cfg, isLocal } from "./config";
 /** anvil's public dev keys: usable only against a local chain. */
 export const DEV_ACCOUNTS = [
   { label: "Alice (onboarded, $50 weekly plan)", key: "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" },
-  { label: "Twin (onboarded, no plan)", key: "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a" },
+  { label: "Twin (plain Morpho user, unguarded)", key: "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a" },
   { label: "New user (not onboarded)", key: "0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a" },
 ] as const;
 

@@ -120,7 +120,7 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
   await t.test("finds onboarded accounts from events", async () => {
     await keeper.tickRound();
     assert.ok(keeper.index.accounts.has(dep.alice as Address));
-    assert.ok(keeper.index.accounts.has(dep.twin as Address));
+    assert.ok(!keeper.index.accounts.has(dep.twin as Address), "the twin is a plain Morpho user");
   });
 
   await t.test("the due tick was bought, and is not run twice", async () => {
@@ -170,7 +170,7 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
   await t.test("status reports what happened", () => {
     const s = keeper.status.toJSON();
     assert.equal(s.marketState, "CLOSING_SOON");
-    assert.equal(s.accounts, 2);
+    assert.equal(s.accounts, 1);
     assert.equal(s.withDebt, 1);
     assert.equal(s.errors.length, 0, JSON.stringify(s.errors));
     assert.ok(s.actions.some((a) => a.kind === "checkRisk" && a.outcome.startsWith("trimmed")));
@@ -208,7 +208,7 @@ test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) =>
     assert.equal(st.cashOuts, 1);
     assert.equal(st.guardUnavailable, 0);
     assert.ok(st.decisions >= 5, `decisions ${st.decisions}`);
-    assert.equal(st.accounts, 2);
+    assert.equal(st.accounts, 1);
     assert.equal(await indexer.sync(), 0, "resync adds nothing");
     assert.equal(indexer.query({ account: dep.alice, limit: 2 }).length, 2);
   });
