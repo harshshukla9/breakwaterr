@@ -7,6 +7,7 @@ approved by TapeOut guard circuits whose rules are hardwired in gates, so no bac
   and anyone can call them.
 - **Idle yield:** cash waiting for the next buy sits in the Morpho USDC vault.
 - **Cash out without selling:** borrow USDC against your xStocks, capped by LeverageGuard.
+- **Boost:** borrow to buy more of your xStock in one transaction, up to 1.3x exposure, only while the market is open.
 - **Breakwater guard:** on-chain circuits enforce LTV caps, oracle freshness and a market-hours rule that
   deleverages before weekends and holidays.
 - **Exits are never gated:** withdraw, repay and close-all skip the guard. They work with the processor dead.
@@ -20,7 +21,10 @@ Built for X Layer TapeOut Accelerate (Build X series). The repo was started on N
 | --- | --- |
 | `circuits/` | Gate-level toolchain (TypeScript, no runtime deps): NAND/LATCH builder, TAP-02 encoder and simulator, circuits C1 to C4, exhaustive tests. `npm run build` writes `build/circuits.json`. |
 | `contracts/` | Foundry project: `GuardRouter`, `PlanManager`, `HolidayCalendar`, `BreakwaterAccount` (EIP-7702 delegate), libraries, mocks, unit tests, an X Layer fork test, tape-out and deploy scripts. `script/DeployLocal.s.sol` deploys the whole stack on mocks for local work. |
-| `keeper/` | Node and viem keeper: runs due `executeTick` calls, sweeps `checkRisk` every 5 minutes (every minute in and just before CLOSING_SOON), and serves a status page. Both calls are permissionless, so the keeper is a convenience, not a trust assumption. |
+| `keeper/` | Node and viem keeper: runs due `executeTick` calls, sweeps `checkRisk` every 5 minutes (every minute in and just before CLOSING_SOON), and serves a status page. Both calls are permissionless, so the keeper is a convenience, not a trust assumption. Also holds the activity-feed indexer, optional TapeSend trim alerts, and the video demo script (`scripts/demo.ts`). |
+| `sdk/` | Dependency-free TypeScript shared by the keeper, app and DeWEB page: ABIs, decision decoding with plain-language guard rules, a SessionClock mirror for "safe until" times, and position math (LTV, liquidation price, cash-out and Boost previews). |
+| `app/` | Next.js static app: dashboard, plan builder, cash out and Boost, exits, About. Onboarding is one EIP-7702 transaction, an EIP-5792 batch, or sequential calls, depending on the wallet. |
+| `deweb/` | DeWEB lite edition: one self-contained HTML file that talks only to the chain, with a build-time scan that refuses any outside request. `publish.mjs` prints the plan and sends only with `--yes`. |
 | `docs/` | PRD and status. |
 
 ## Guard circuits
@@ -58,6 +62,15 @@ cd contracts && forge script script/DeployLocal.s.sol --rpc-url http://127.0.0.1
 cd ../keeper && npm install
 DEPLOYMENT=../deployments/local.json KEEPER_KEY=<anvil dev key 3> npm start   # status on http://localhost:8080
 npm run check                       # typecheck, unit tests, and an anvil end-to-end run: buy, cash out, pre-holiday trim
+INDEXER_PORT=8090 ... npm start     # also serves the activity feed (/activity, /stats) for the app
+node scripts/demo.ts                # the video demo: buy, cash out, Friday trim, Monday gap that liquidates the twin
+```
+
+App and DeWEB page (both read `deployments/local.json` by default, or `BREAKWATER_DEPLOYMENT`):
+
+```sh
+cd app && npm install && npm run dev        # http://localhost:3000; dev anvil accounts can sign 7702 locally
+cd deweb && npm install && npm run build    # dist/index.html, one file
 ```
 
 Tape out and deploy (mainnet, small caps only: the contracts are unaudited):
@@ -66,6 +79,7 @@ Tape out and deploy (mainnet, small caps only: the contracts are unaudited):
 forge script script/TapeOut.s.sol --rpc-url xlayer --broadcast --account <keystore>
 # then set PROCESSOR, C1..C4, OWNER, GUARDIAN, TREASURY, VAULT, MORPHO, SWAP_ADAPTER, MARKET_* and:
 forge script script/Deploy.s.sol --rpc-url xlayer --broadcast --account <keystore>
+# SWAP_ADAPTER unset deploys UniswapV3Adapter (Uniswap v3 on X Layer); set its routes with setRoute
 ```
 
 ## Submission details

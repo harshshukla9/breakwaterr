@@ -1,6 +1,6 @@
 # Status
 
-Last updated: Nov 21, 2026 (day 1, keeper added).
+Last updated: Nov 21, 2026.
 
 ## Done
 
@@ -12,18 +12,28 @@ Last updated: Nov 21, 2026 (day 1, keeper added).
 | PlanManager | configure / revoke, deposit to vault, plans (1 to 3 assets, weights, daily/weekly/biweekly), permissionless idempotent `executeTick`, exact just-in-time vault withdrawal, 0.25% fee, oracle-bounded minOut, skip-not-revert on denial, `cashOut` with 0.20% origination fee, permissionless `checkRisk` (vault cash first, then a collateral sale through the Morpho repay callback), `withdraw` / `repay` / `closeAll` with no guard on the path. |
 | BreakwaterAccount | EIP-7702 delegate that runs one atomic onboarding batch, callable only by the EOA itself. Tested with `signAndAttachDelegation`. |
 | Keeper | `keeper/`: account discovery from PlanManager events (windowed `eth_getLogs` that halves the range when an RPC refuses it), `executeTick` for due plans, `checkRisk` sweeps that send only when the simulation says a trim is due, 5-minute cadence that drops to 1 minute in CLOSING_SOON or when the next sweep would land in it, lost races (`NotDue` etc.) counted rather than treated as errors, 20% gas headroom. Status page at `/`, JSON at `/status.json`, `/healthz` for uptime checks. |
-| Local stack | `script/DeployLocal.s.sol`: mock processor running the real C1 to C4 netlists, mock USDC, xStocks, vault, Morpho and DEX, two onboarded accounts (alice with a $50 weekly plan, and the twin). Writes `deployments/local.json` for the keeper and, next, the app. |
-| Tests | 44 unit tests, 5 fork tests, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
+| Boost (BRW-2) | `PlanManager.boost`: Boost profile only, TradeGuard with `hours_only` (refused from CLOSING_SOON until the next session), LeverageGuard on the worst-case post-trade LTV against 23%, then borrow, swap and supply as collateral in one call. 0.20% fee. |
+| Swap adapter | `UniswapV3Adapter`: path-based, owner-set routes validated on `setRoute`. Uniswap v3 factory, QuoterV2, SwapRouter02 and WOKB on X Layer checked by a fork test. |
+| Indexer | `keeper/src/indexer.ts`: windowed `eth_getLogs` over PlanManager and GuardRouter events, turned into plain-language lines (buys, skips with reason, cash outs, boosts, trims, guard decisions). Serves `/activity` and `/stats`, keeps a JSON snapshot so restarts resume. |
+| TapeSend alerts (NTF-1) | Optional: after a trim the keeper sends a TapeSend message to the account (`TAPESEND_HUB`). Simulated first; failures are logged and never stop the keeper. |
+| sdk | `sdk/`: shared ABIs, decision decoding, SessionClock mirror (checked against the chain over a full week of slots in the e2e test), position math checked against the contract tests. |
+| App | `app/`: Next.js static export. Dashboard (positions, LTV, liquidation price, "safe until", guard state, activity), plan builder with each guard rule in plain language next to its circuit ID, cash out and Boost with previews, exits page (withdraw, repay, close all), About. Onboarding as one EIP-7702 transaction, an EIP-5792 batch, or sequential calls. Walked through end to end in a browser on the local stack. |
+| DeWEB lite | `deweb/`: one HTML file (about 360 KiB) with the same core flows, chain RPC only. The build fails if the bundle references any other origin. `publish.mjs` targets the DeWEB contracts (Opener `0x536a…0106`, SiteRegistry, DomainBinding), prints the plan and sends only with `--yes`. |
+| Demo | `keeper/scripts/demo.ts`: the PRD video scenes, time-compressed on anvil. The unguarded twin ends liquidatable; the Breakwater account ends healthy. |
+| CI | `.github/workflows/ci.yml`: circuits (with a check that the netlists match the committed build), contracts, fork tests (allowed to fail on an RPC outage), keeper with the anvil e2e, app and DeWEB builds. |
+| Local stack | `script/DeployLocal.s.sol`: mock processor running the real C1 to C4 netlists, mock USDC, xStocks, vault, Morpho, DEX and TapeSend hub. Alice is onboarded with a $50 weekly plan; the twin is a plain Morpho user. Writes `deployments/local.json` for the keeper, app and DeWEB build. |
+| Tests | 56 contract tests, fork suites for the processor and Uniswap, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving with one TapeSend alert, indexer feed, sdk clock vs chain). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
 
-## Day-1 verification
+## Verification checklist
 
 - [x] TapeOut `eval` / `step` signatures, input packing (LSB first), netlist format (TAP-02), mint and tape-out
       flow (ERC-1155 NAND/LATCH transistors, `tapeout(nl, nIn, nOut)`). Cost: about 0.036 OKB for all four.
 - [ ] Morpho on X Layer: vault address, xStocks market IDs, LLTVs and oracles (the tests assume LLTV 62.5%)
 - [ ] Chainlink feeds on X Layer for the chosen xStocks: 24/5 or 24/7, heartbeat values
-- [ ] DEX depth and router choice (Uniswap v3 vs the OKX DEX aggregator); then write the real `SwapAdapter`
+- [x] Router: Uniswap v3 on X Layer (addresses checked on a fork). Still to check: pool depth for each chosen xStock
 - [ ] EIP-7702 delegation on chain 196 with OKX Wallet
-- [ ] DeWEB publish cost and flow
+- [x] DeWEB publish flow and fee (0.08 OKB through the Opener, read from the verified contract). Not yet sent
+- [x] TapeSend `send` selector confirmed in the hub implementation. Not yet sent on mainnet
 - [ ] xStocks eligibility rules and the countries to block
 - [ ] Check the 2026 and 2027 NYSE holidays and early closes in `HolidayCalendar` against the NYSE's published calendar
 
@@ -53,13 +63,19 @@ Last updated: Nov 21, 2026 (day 1, keeper added).
    GuardRouter and PlanManager. A genuinely dead processor still fails closed, and `test/GasGrief.t.sol` sweeps
    gas limits to prove it.
 
-## Next
+10. **Boost is checked on the worst-case LTV.** The guard sees the LTV as if the bought collateral were worth
+    its minimum output, so slippage cannot push a boost past 23%.
+11. **Yield-only mode is not built.** PlanManager has under 2 KB of bytecode headroom left (22.6 KB of 24 KB),
+    and yield-only needs its own accounting. It would go in a separate contract.
+12. **The PRD's two notes on the DeWEB and TapeSend interfaces were secondhand.** Each signature was checked
+    against the deployed contracts on X Layer before writing code against it.
 
-1. Keeper hosting: two instances with separate keys and a staggered start (`START_DELAY_MS`), a funded OKB
-   balance, and an uptime check on `/healthz`. This waits for the mainnet deploy.
-2. Indexer for the activity feed (`Decision`, `Bought`, `TickSkipped`, `Trimmed`), using windowed `eth_getLogs`.
-3. Next.js app: onboarding (7702 batch), plan builder with plain-language guard rules plus circuit IDs,
-   cash-out preview (LTV, liquidation price, "safe until"), activity feed, About page.
-4. DeWEB lite edition opened through TapeKit.
-5. The real `SwapAdapter` once the DEX is chosen. Mainnet tape-out and deploy with small caps.
-6. Stretch: Boost loop, yield-only mode, 10% vault performance fee, USDC paymaster, TapeSend alerts.
+## Next (needs funds, keys or a decision)
+
+1. Mainnet: tape out C1 to C4, deploy with small caps, fill in the README submission table. Needs the
+   deployer key and OKB.
+2. Real Morpho addresses on X Layer: vault, xStocks market IDs, LLTVs, oracles (the tests assume 62.5%).
+3. Keeper hosting: two instances with separate keys, staggered start, funded OKB, uptime check on `/healthz`.
+4. Publish the DeWEB edition (`node publish.mjs --yes`, about 0.08 OKB) and host the app.
+5. Check the NYSE 2026 and 2027 calendar, xStocks eligibility and blocked countries, and OKX Wallet 7702 on chain 196.
+6. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.
