@@ -8,10 +8,19 @@ import { when } from "@/lib/format";
 /** Activity feed of decisions, buys and trims (UI-2). Guard decisions are shown muted under the action. */
 export function Activity({ address, limit = 30 }: { address?: Address; limit?: number }) {
   const { data, error } = useActivity(address);
-  if (!cfg.indexerUrl) return <p className="mut">No activity indexer is configured for this deployment.</p>;
-  if (error && !data) return <p className="mut">Activity feed unavailable ({error}).</p>;
-  if (!data) return <p className="mut">Loading activity…</p>;
-  if (data.items.length === 0) return <p className="mut">Nothing yet. Your first buy will show up here with the guard&apos;s decision.</p>;
+  if (!cfg.indexerUrl) {
+    return <p className="mut">Activity history isn’t connected for this deployment yet.</p>;
+  }
+  if (error && !data) return <p className="mut">Couldn’t load activity right now ({error}).</p>;
+  if (!data) return <p className="mut">Loading your recent activity…</p>;
+  if (data.items.length === 0) {
+    return (
+      <p className="mut">
+        No activity yet. After your first autopilot buy or cash-out, you’ll see each action here — including why the guard
+        approved or blocked it.
+      </p>
+    );
+  }
   return (
     <ul className="feed">
       {data.items.slice(0, limit).map((it) => {

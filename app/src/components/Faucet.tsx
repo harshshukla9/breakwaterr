@@ -36,11 +36,14 @@ export function Faucet({ onDone }: { onDone?: () => void }) {
   if (!isMockStack || !cfg.faucet) return null;
 
   return (
-    <div className="card stack">
-      <h2 style={{ margin: 0 }}>Get test tokens</h2>
-      <p className="mut small">
-        Demo USDC, NVDAx and SPYx on Base Sepolia (mock Morpho / DEX). Claim once every 24 hours. Not real money or stocks.
-      </p>
+    <div className="dashboard-card stack">
+      <div>
+        <h2 style={{ margin: 0 }}>Need demo funds?</h2>
+        <p className="dashboard-muted small" style={{ margin: "6px 0 0" }}>
+          Claim free test USDC plus mock NVDAx and SPYx so you can deposit, set a plan, and try cash-out on Base Sepolia.
+          One claim every 24 hours — these tokens have no real value.
+        </p>
+      </div>
       <button
         disabled={!w.wallet || busy || canClaim === false}
         onClick={() =>
@@ -59,8 +62,8 @@ export function Faucet({ onDone }: { onDone?: () => void }) {
         }
       >
         {canClaim === false && readyAt
-          ? `Next claim ${new Date(readyAt * 1000).toLocaleString()}`
-          : "Get test USDC + xStocks"}
+          ? `You already claimed — next available ${new Date(readyAt * 1000).toLocaleString()}`
+          : "Claim free test USDC + xStocks"}
       </button>
       <TxStatus tx={tx} />
     </div>

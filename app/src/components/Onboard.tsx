@@ -41,12 +41,12 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
   return (
     <div className="stack">
       {isMockStack && <Faucet onDone={onDone} />}
-      <div className="card stack">
-        <h2>Set up your account</h2>
+      <div className="dashboard-card stack">
+        <h2>Start your Breakwater account</h2>
         <p className="mut">
-          One {strategy === "sequential" ? `set of ${calls.length} transactions` : "signature"} sets your keeper limits and
-          deposits USDC into the {isMockStack ? "demo" : "Morpho"} vault, where it earns yield until each buy. You keep custody:
-          Breakwater only gets allowances you can revoke at any time.
+          In one {strategy === "sequential" ? `set of ${calls.length} transactions` : "signature"} you’ll deposit USDC into
+          the {isMockStack ? "demo" : "Morpho"} vault (it earns yield until each buy) and set how much the keeper may spend.
+          You keep custody — Breakwater only gets allowances you can revoke anytime.
         </p>
         <div className="row">
           <div className="field">

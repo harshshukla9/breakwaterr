@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChartNoAxesColumnIncreasing, House, Shield, Wallet } from "lucide-react";
+import { Briefcase, ChartNoAxesColumnIncreasing, House, Shield, Wallet } from "lucide-react";
 import { DashboardBackground, DashboardSceneryProvider } from "@/components/dashboard/DashboardScenery";
 import { chain } from "@/lib/chain";
 import { cfg, isMockStack } from "@/lib/config";
@@ -16,6 +16,7 @@ import { MarketPill } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: House },
+  { href: "/portfolio/", label: "Portfolio", icon: Briefcase },
   { href: "/plan/", label: "Plan", icon: ChartNoAxesColumnIncreasing },
   { href: "/borrow/", label: "Cash out", icon: Wallet },
   { href: "/exit/", label: "Withdraw", icon: Wallet },

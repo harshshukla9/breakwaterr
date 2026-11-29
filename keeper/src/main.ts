@@ -2,6 +2,7 @@ import { createPublicClient, http } from "viem";
 import { loadConfig } from "./config.ts";
 import { ActivityIndexer } from "./indexer.ts";
 import { Keeper } from "./keeper.ts";
+import { handleMarket } from "./market.ts";
 
 const cfg = loadConfig();
 const keeper = new Keeper(cfg);
@@ -17,12 +18,13 @@ if (cfg.indexerPort > 0) {
     file: cfg.indexerFile,
   });
   if (cfg.indexerPort === cfg.port) {
-    // Single HTTPS URL (e.g. Fly): status + /activity + /stats on PORT.
-    keeper.httpExtra = (req, res) => indexer.handle(req, res);
-    console.log(`[${cfg.instance}] activity feed on same port as status (/activity, /stats)`);
+    // Single HTTPS URL (e.g. Fly): status + activity + live market data on PORT.
+    keeper.httpExtra = (req, res) => handleMarket(req, res) || indexer.handle(req, res);
+    console.log(`[${cfg.instance}] activity + /market/* on same port as status`);
   } else {
+    keeper.httpExtra = (req, res) => handleMarket(req, res);
     indexer.serve(cfg.indexerPort);
-    console.log(`[${cfg.instance}] activity feed on http://localhost:${cfg.indexerPort}/activity`);
+    console.log(`[${cfg.instance}] /market/* on keeper port; activity on http://localhost:${cfg.indexerPort}/activity`);
   }
   const run = async () => {
     try {
@@ -33,6 +35,8 @@ if (cfg.indexerPort > 0) {
     indexTimer = setTimeout(run, cfg.indexerPollMs);
   };
   void run();
+} else {
+  keeper.httpExtra = (req, res) => handleMarket(req, res);
 }
 
 keeper.start();
