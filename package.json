@@ -1,0 +1,19 @@
+{
+  "name": "breakwater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Circuit-guarded xStocks autopilot. Local anvil via npm run dev; Base Sepolia public demo via npm run deploy:base-sepolia.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/stop.mjs",
+    "check": "node scripts/check.mjs",
+    "deploy:base-sepolia": "node scripts/deploy-base-sepolia.mjs",
+    "enrich:base-sepolia": "node scripts/enrich-deployment.mjs deployments/base-sepolia.json",
+    "build:app:base": "BREAKWATER_DEPLOYMENT=../deployments/base-sepolia.json npm run build --prefix app"
+  }
+}

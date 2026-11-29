@@ -59,6 +59,8 @@ export class Keeper {
   private queue: Promise<unknown> = Promise.resolve();
 
   readonly cfg: KeeperConfig;
+  /** Optional request handler mounted ahead of status routes (e.g. activity indexer on the same port). */
+  httpExtra?: (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => boolean;
 
   constructor(cfg: KeeperConfig) {
     this.cfg = cfg;
@@ -78,10 +80,14 @@ export class Keeper {
     if (!this.chain) {
       const id = await this.pub.getChainId();
       this.status.chainId = id;
+      const native =
+        id === 196
+          ? { name: "OKB", symbol: "OKB", decimals: 18 }
+          : { name: "Ether", symbol: "ETH", decimals: 18 };
       this.chain = defineChain({
         id,
-        name: id === 196 ? "X Layer" : `chain ${id}`,
-        nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
+        name: id === 196 ? "X Layer" : id === 84532 ? "Base Sepolia" : id === 31337 ? "Local (anvil)" : `chain ${id}`,
+        nativeCurrency: native,
         rpcUrls: { default: { http: [this.cfg.rpcUrl] } },
       });
     }
@@ -297,7 +303,7 @@ export class Keeper {
   /** Starts both loops and the status server. Errors are recorded and never stop the loops. */
   start(): void {
     this.running = true;
-    if (this.cfg.port > 0) this.status.serve(this.cfg.port);
+    if (this.cfg.port > 0) this.status.serve(this.cfg.port, this.httpExtra);
     const loop = (name: string, run: () => Promise<number>) => {
       const tick = async () => {
         if (!this.running) return;

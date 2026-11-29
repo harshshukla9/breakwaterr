@@ -21,6 +21,7 @@ runs = 512
 
 [rpc_endpoints]
 xlayer = "https://rpc.xlayer.tech"
+base_sepolia = "${BASE_SEPOLIA_RPC}"
 
 [fmt]
 line_length = 120

@@ -5,6 +5,7 @@ import type { Address } from "viem";
 import { guardRouterAbi, planManagerAbi } from "@sdk/abi.ts";
 import { calendarAbi, erc20Abi, feedAbi, oracleAbi, publicClient } from "./chain";
 import { cfg, type Asset } from "./config";
+import { explain } from "./tx";
 
 const pm = { address: cfg.planManager, abi: planManagerAbi } as const;
 const guard = { address: cfg.guardRouter, abi: guardRouterAbi } as const;
@@ -30,7 +31,7 @@ export function usePoll<T>(fn: (() => Promise<T>) | undefined, deps: unknown[], 
           setError(undefined);
         }
       } catch (err) {
-        if (live) setError(err instanceof Error ? (err as { shortMessage?: string }).shortMessage ?? err.message : String(err));
+        if (live) setError(explain(err));
       }
     };
     void run();
@@ -99,7 +100,7 @@ export function useMeta() {
     metaPromise ??= loadMeta();
     metaPromise.then(setMeta, (e) => {
       metaPromise = undefined;
-      setError(String(e?.shortMessage ?? e?.message ?? e));
+      setError(explain(e));
     });
   }, []);
   return { meta, error };

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ethereum">
+  <circle cx="32" cy="32" r="32" fill="#627eea"/>
+  <path d="M32 9v17l14 6z" fill="#fff" fill-opacity=".6"/>
+  <path d="M32 9 18 32l14-6z" fill="#fff"/>
+  <path d="M32 43v12l14-20z" fill="#fff" fill-opacity=".6"/>
+  <path d="M32 55V43l-14-8z" fill="#fff"/>
+  <path d="m32 40 14-8-14-6z" fill="#fff" fill-opacity=".2"/>
+  <path d="m18 32 14 8V26z" fill="#fff" fill-opacity=".6"/>
+</svg>

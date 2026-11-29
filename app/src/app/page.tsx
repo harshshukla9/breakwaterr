@@ -5,9 +5,12 @@ import { formatUnits } from "viem";
 import { PROFILES } from "@sdk/decode.ts";
 import { priceToUsd } from "@sdk/position.ts";
 import { Activity } from "@/components/Activity";
+import { Faucet } from "@/components/Faucet";
 import { GuardRules } from "@/components/GuardRules";
+import LandingPage from "@/components/landing/LandingPage";
 import { Onboard } from "@/components/Onboard";
-import { Bar, Stat } from "@/components/ui";
+import { Bar } from "@/components/ui";
+import { isMockStack } from "@/lib/config";
 import { useAccountData, useChainNow, useMarket, useMeta } from "@/lib/data";
 import { duration, usd, when } from "@/lib/format";
 import { useSafeUntil } from "@/lib/safe";
@@ -24,9 +27,9 @@ export default function Dashboard() {
   const v = acct.data?.view;
   const safe = useSafeUntil(now, v?.ltvPct, v?.config.profile);
 
+  if (!w.address) return <LandingPage />;
   if (error) return <div className="notice bad">Cannot reach the chain: {error}</div>;
-  if (!w.address) return <Landing />;
-  if (!meta || !acct.data || !v) return <p className="mut">Loading your account…</p>;
+  if (!meta || !acct.data || !v) return <p className="dashboard-muted">Loading your account…</p>;
   if (v.config.expiry === 0n) return <Onboard meta={meta} data={acct.data} now={now} onDone={acct.refresh} />;
 
   const holdings = meta.assets.map((a) => {
@@ -42,15 +45,44 @@ export default function Dashboard() {
 
   return (
     <div className="stack">
+      <div className="dashboard-page-heading">
+        <div>
+          <h1>Overview</h1>
+          <p className="dashboard-muted">Positions, autopilot, and guard state</p>
+        </div>
+      </div>
+      {isMockStack && <Faucet onDone={acct.refresh} />}
+      {isMockStack && (
+        <div className="notice warn">
+          Base Sepolia demo: mock USDC / xStocks / Morpho / DEX and a MockProcessor running the real C1–C4 netlists. Not real yield
+          or stocks.
+        </div>
+      )}
       <div className="grid g4">
-        <Stat k="Cash earning yield" v={usd(v.vaultAssets, meta.usdcDecimals)} s="In the Morpho USDC vault" />
-        <Stat k="Stocks" v={`$${stocksUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`} s={holdings.filter((h) => h.bal > 0n).map((h) => h.symbol).join(", ") || "None yet"} />
-        <Stat k="Borrowed" v={usd(v.debt, meta.usdcDecimals)} s={v.debt > 0n ? `${v.ltvPct}% LTV` : "Nothing borrowed"} />
-        <Stat k="Profile" v={PROFILES[v.config.profile]} s={expired ? "Keeper access expired" : `Keeper limits until ${when(v.config.expiry)}`} />
+        <div className="dashboard-card stat">
+          <div className="k">Cash earning yield</div>
+          <div className="v">{usd(v.vaultAssets, meta.usdcDecimals)}</div>
+          <div className="s">{isMockStack ? "In the demo USDC vault" : "In the Morpho USDC vault"}</div>
+        </div>
+        <div className="dashboard-card stat">
+          <div className="k">Stocks</div>
+          <div className="v">{`$${stocksUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}</div>
+          <div className="s">{holdings.filter((h) => h.bal > 0n).map((h) => h.symbol).join(", ") || "None yet"}</div>
+        </div>
+        <div className="dashboard-card stat">
+          <div className="k">Borrowed</div>
+          <div className="v">{usd(v.debt, meta.usdcDecimals)}</div>
+          <div className="s">{v.debt > 0n ? `${v.ltvPct}% LTV` : "Nothing borrowed"}</div>
+        </div>
+        <div className="dashboard-card stat">
+          <div className="k">Profile</div>
+          <div className="v">{PROFILES[v.config.profile]}</div>
+          <div className="s">{expired ? "Keeper access expired" : `Keeper limits until ${when(v.config.expiry)}`}</div>
+        </div>
       </div>
 
       <div className="grid g2">
-        <div className="card stack">
+        <div className="dashboard-card stack">
           <div className="row between">
             <h2 style={{ margin: 0 }}>Autopilot</h2>
             <Link href="/plan/">{plan.n > 0 ? "Edit plan" : "Create a plan"}</Link>
@@ -109,7 +141,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="card stack">
+        <div className="dashboard-card stack">
           <div className="row between">
             <h2 style={{ margin: 0 }}>Guard</h2>
             <Link href="/borrow/">Cash out</Link>
@@ -149,35 +181,9 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="dashboard-card">
         <h2>Activity</h2>
         <Activity address={w.address} />
-      </div>
-    </div>
-  );
-}
-
-function Landing() {
-  const { meta } = useMeta();
-  return (
-    <div className="stack">
-      <section className="hero">
-        <h1>US stocks on autopilot, with guard rails you can read on-chain.</h1>
-        <p className="mut">
-          Set a USDC amount, a basket of xStocks and a cadence once. Waiting cash earns yield in Morpho. Borrow against your stocks
-          without selling, and let TapeOut circuits on X Layer trim the loan before weekends, when tokenized stocks can gap.
-        </p>
-        <p className="small mut">Connect a wallet to start. Not offered to US persons.</p>
-      </section>
-      <div className="grid g4">
-        <Stat k="Autopilot" v="$50 weekly" s="Into up to 3 xStocks, 0.25% per buy" />
-        <Stat k="Idle yield" v="Morpho vault" s="Cash waits in the Gauntlet USDC vault" />
-        <Stat k="Cash out" v="Up to 35%" s="Borrow USDC without selling" />
-        <Stat k="Guard" v="4 circuits" s="Taped out on X Layer, no backend can change them" />
-      </div>
-      <div className="card">
-        <h2>The rules, in plain words</h2>
-        <GuardRules meta={meta} />
       </div>
     </div>
   );

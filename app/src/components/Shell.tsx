@@ -1,83 +1,105 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { ChartNoAxesColumnIncreasing, House, Shield, Wallet } from "lucide-react";
+import { DashboardBackground, DashboardSceneryProvider } from "@/components/dashboard/DashboardScenery";
 import { chain } from "@/lib/chain";
-import { cfg, isLocal } from "@/lib/config";
+import { cfg, isMockStack } from "@/lib/config";
 import { useMarket, useMeta } from "@/lib/data";
 import { short } from "@/lib/format";
-import { DEV_ACCOUNTS, useWallet, WalletProvider } from "@/lib/wallet";
+import { useWallet, WalletProvider } from "@/lib/wallet";
+import { ConnectWalletModal, TERMS_KEY } from "@/components/ConnectWalletModal";
 import { MarketPill } from "./ui";
 
 const NAV = [
-  ["/", "Dashboard"],
-  ["/plan/", "Plan"],
-  ["/borrow/", "Cash out"],
-  ["/exit/", "Withdraw"],
-  ["/about/", "Guard rules"],
+  { href: "/", label: "Dashboard", icon: House },
+  { href: "/plan/", label: "Plan", icon: ChartNoAxesColumnIncreasing },
+  { href: "/borrow/", label: "Cash out", icon: Wallet },
+  { href: "/exit/", label: "Withdraw", icon: Wallet },
+  { href: "/about/", label: "Guards", icon: Shield },
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <WalletProvider>
-      <Header />
-      <main>{cfg.planManager ? children : <NotConfigured />}</main>
-      <footer>
-        Breakwater runs on {chain.name}. Not offered to US persons. The contracts are unaudited, so use small amounts.{" "}
-        {cfg.dewebUrl && (
-          <>
-            A lite edition is <a href={cfg.dewebUrl}>served from chain on DeWEB</a>.
-          </>
-        )}
-      </footer>
+      <ShellInner>{children}</ShellInner>
     </WalletProvider>
   );
 }
 
+function ShellInner({ children }: { children: ReactNode }) {
+  const w = useWallet();
+  const path = usePathname();
+  const showLanding = !w.address && (path === "/" || path === "");
+
+  if (showLanding) {
+    return <>{children}</>;
+  }
+
+  return (
+    <DashboardSceneryProvider>
+      <div className="dashboard-shell">
+        <div className="dashboard-scenery" aria-hidden="true">
+          <DashboardBackground scene="treasury-harbor" />
+          <div className="dashboard-scenery-wash" />
+        </div>
+        <a className="skip-link" href="#dashboard-main">
+          Skip to dashboard
+        </a>
+        <header className="dashboard-header">
+          <Link href="/" className="dashboard-brand" aria-label="Breakwater home">
+            <Image src="/breakwater-logo.svg" width={40} height={40} alt="" aria-hidden="true" />
+            <span>BREAKWATER</span>
+          </Link>
+          <nav className="dashboard-nav" aria-label="Dashboard">
+            {NAV.map(({ href, label, icon: Icon }) => {
+              const active = href === "/" ? path === "/" || path === "" : path?.startsWith(href);
+              return (
+                <Link key={href} href={href} aria-current={active ? "page" : undefined}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="dashboard-header-actions">
+            <HeaderMarket />
+            <ConnectChip />
+          </div>
+        </header>
+        <main className="dashboard-main" id="dashboard-main" tabIndex={-1}>
+          {cfg.planManager ? children : <NotConfigured />}
+        </main>
+        <p className="app-footer-note">
+          Breakwater on {chain.name}. Not offered to US persons. Unaudited — use small amounts.
+          {isMockStack && <> Demo tokens / mock Morpho — not real yield or stocks.</>}
+        </p>
+      </div>
+    </DashboardSceneryProvider>
+  );
+}
+
+function HeaderMarket() {
+  const { meta } = useMeta();
+  const market = useMarket(meta).data;
+  return <MarketPill state={market?.state} paused={market?.paused} />;
+}
+
 function NotConfigured() {
   return (
-    <div className="card">
+    <div className="dashboard-card">
       <h2>No deployment configured</h2>
-      <p className="mut">
-        Build with <code>BREAKWATER_DEPLOYMENT=path/to/deployment.json</code>, or run{" "}
-        <code>contracts/script/DeployLocal.s.sol</code> to write <code>deployments/local.json</code>.
+      <p className="dashboard-muted">
+        Build with <code>BREAKWATER_DEPLOYMENT=../deployments/base-sepolia.json</code>.
       </p>
     </div>
   );
 }
 
-function Header() {
-  const path = usePathname();
-  const { meta } = useMeta();
-  const market = useMarket(meta).data;
-  return (
-    <header className="top">
-      <div className="top-inner">
-        <Link href="/" className="brand">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-            <path d="M2 15c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2v3c-3 0-3-2-5-2s-2 2-5 2-3-2-5-2-2 2-5 2z" fill="currentColor" opacity=".45" />
-            <path d="M4 12V6l8-3 8 3v6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-          </svg>
-          Breakwater
-        </Link>
-        <nav className="nav">
-          {NAV.map(([href, label]) => (
-            <Link key={href} href={href} className={path === href || (href !== "/" && path?.startsWith(href)) ? "on" : ""}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <MarketPill state={market?.state} paused={market?.paused} />
-        <Connect />
-      </div>
-    </header>
-  );
-}
-
-const TERMS_KEY = "breakwater-terms-v1";
-
-function Connect() {
+function ConnectChip() {
   const w = useWallet();
   const [open, setOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -86,65 +108,32 @@ function Connect() {
   if (w.address) {
     return (
       <div className="row">
-        <span className="pill" title={w.address}>
-          {w.kind === "dev" ? "Dev · " : ""}
-          {short(w.address)}
-        </span>
-        <button className="ghost small" onClick={w.disconnect}>
+        <button type="button" className="dashboard-wallet" title={w.address}>
+          <Image src="/images/dashboard/icon_wallet.png" width={28} height={28} alt="" className="dashboard-header-icon" />
+          <span>
+            {w.kind === "dev" ? "Dev · " : ""}
+            {short(w.address)}
+          </span>
+        </button>
+        <button type="button" className="dashboard-button-secondary small" onClick={w.disconnect}>
           Disconnect
         </button>
       </div>
     );
   }
+
   return (
-    <div style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)}>Connect</button>
-      {open && (
-        <div className="card stack" style={{ position: "absolute", right: 0, top: 44, width: 340, zIndex: 20, boxShadow: "0 8px 30px rgba(0,0,0,.15)" }}>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={accepted}
-              onChange={(e) => {
-                setAccepted(e.target.checked);
-                localStorage.setItem(TERMS_KEY, e.target.checked ? "1" : "0");
-              }}
-            />
-            <span>
-              I am not a US person, and I understand Breakwater is unaudited software for small amounts. xStocks are
-              offered only to eligible participants.
-            </span>
-          </label>
-          <button
-            disabled={!accepted || w.connecting}
-            onClick={async () => {
-              await w.connectInjected();
-              setOpen(false);
-            }}
-          >
-            {w.hasInjected ? "Connect OKX Wallet or browser wallet" : "No wallet detected"}
-          </button>
-          {isLocal && (
-            <div className="stack">
-              <div className="mut small">Local chain: use an anvil dev account. These can sign a real EIP-7702 delegation.</div>
-              {DEV_ACCOUNTS.map((d, i) => (
-                <button
-                  key={d.key}
-                  className="ghost small"
-                  disabled={!accepted}
-                  onClick={() => {
-                    w.connectDev(i);
-                    setOpen(false);
-                  }}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {w.error && <div className="notice bad">{w.error}</div>}
-        </div>
-      )}
-    </div>
+    <>
+      <button type="button" className="dashboard-wallet" onClick={() => setOpen(true)}>
+        <Image src="/images/dashboard/icon_wallet.png" width={28} height={28} alt="" className="dashboard-header-icon" />
+        <span>Connect</span>
+      </button>
+      <ConnectWalletModal
+        open={open}
+        accepted={accepted}
+        onAcceptedChange={setAccepted}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }

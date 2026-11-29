@@ -1,11 +1,12 @@
 # Status
 
-Last updated: Nov 21, 2026.
+Last updated: Nov 29, 2026.
 
 ## Done
 
 | Area | State |
 | --- | --- |
+| Base Sepolia public demo | `DeployBaseSepolia.s.sol` + `TestnetFaucet` (capped USDC/NVDAx/SPYx, 24h cooldown). App chain meta for 84532 (ETH, Basescan, HTTPS RPC), faucet CTA, Alice/Twin hidden off anvil. Keeper ETH/Base Sepolia naming, shared-port indexer for Fly, `.env.base-sepolia.example`, Dockerfile + `fly.toml`. Guide: [BASE_SEPOLIA.md](BASE_SEPOLIA.md). **Broadcast to real Base Sepolia still needs a funded deployer + keeper host.** |
 | Circuits C1 to C4 | Built, tested exhaustively against spec functions (C1 2^17, C2 2^13, C3 2^19 inputs, C4 all state/input pairs), all within the 150-gate budget. TAP-02 simulator checked against the published conformance vectors. |
 | Real processor | Fork test tapes out C1 to C4 on the X Layer processor `0x57F3…A355` and fuzzes its outputs against the reference rules. All pass. |
 | GuardRouter | Clock inputs from `block.timestamp` (UTC day, slot, US DST) plus `HolidayCalendar`. C2 → C1 / C3 decisions, C4 latch, `Decision` events, fail-closed on processor errors, 24-hour timelocked circuit switch with pinned netlist hashes, guardian pause, owner reset after a 1-hour cooldown. |
@@ -72,10 +73,11 @@ Last updated: Nov 21, 2026.
 
 ## Next (needs funds, keys or a decision)
 
-1. Mainnet: tape out C1 to C4, deploy with small caps, fill in the README submission table. Needs the
+1. **Base Sepolia broadcast:** fund deployer + keeper, `npm run deploy:base-sepolia`, host keeper (Fly/Railway), `npm run build:app:base`, smoke-test MetaMask flow, commit `deployments/base-sepolia.json`.
+2. Mainnet X Layer: tape out C1 to C4, deploy with small caps, fill in the README submission table. Needs the
    deployer key and OKB.
-2. Real Morpho addresses on X Layer: vault, xStocks market IDs, LLTVs, oracles (the tests assume 62.5%).
-3. Keeper hosting: two instances with separate keys, staggered start, funded OKB, uptime check on `/healthz`.
-4. Publish the DeWEB edition (`node publish.mjs --yes`, about 0.08 OKB) and host the app.
-5. Check the NYSE 2026 and 2027 calendar, xStocks eligibility and blocked countries, and OKX Wallet 7702 on chain 196.
-6. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.
+3. Real Morpho addresses on X Layer: vault, xStocks market IDs, LLTVs, oracles (the tests assume 62.5%).
+4. X Layer keeper hosting: two instances with separate keys, staggered start, funded OKB, uptime check on `/healthz`.
+5. Publish the DeWEB edition (`node publish.mjs --yes`, about 0.08 OKB) and host the X Layer app.
+6. Check the NYSE 2026 and 2027 calendar, xStocks eligibility and blocked countries, and OKX Wallet 7702 on chain 196.
+7. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.

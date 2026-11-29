@@ -1,0 +1,40 @@
+section.hero { background: transparent; }
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--ice);
+}
+
+.waves {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: clamp(120px, 13vw, 180px);
+  pointer-events: none;
+}
+
+.waveBlend {
+  height: 96px;
+  margin-bottom: -96px;
+  background: linear-gradient(var(--ice), rgba(164, 223, 239, 0));
+  pointer-events: none;
+}
+
+.scrim {
+  --copy-center: 50%;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 340px 80px at 50% var(--copy-center), rgba(164, 223, 239, .48), transparent 100%),
+    radial-gradient(ellipse at 50% 35%, rgba(164, 223, 239, .56), rgba(164, 223, 239, .12) 65%, transparent 85%),
+    linear-gradient(180deg, rgba(164, 223, 239, .4) 0%, rgba(164, 223, 239, .32) 48%, rgba(164, 223, 239, .12) 100%);
+}
+
+@media (max-width: 700px) {
+  .scrim { --copy-center: 58%; }
+}

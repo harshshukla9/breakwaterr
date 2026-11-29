@@ -1,0 +1,45 @@
+# Deploy from the repo root:
+#   fly apps create breakwater-keeper
+#   fly secrets set KEEPER_KEY=0x... RPC_URL=https://sepolia.base.org -a breakwater-keeper
+#   fly deploy -a breakwater-keeper --config keeper/fly.toml --dockerfile keeper/Dockerfile
+#
+# After deploy, set INDEXER_URL / KEEPER_URL on the deployment JSON and rebuild the app:
+#   https://<app>.fly.dev  (status) and https://<app>.fly.dev with INDEXER_PORT proxied,
+#   or run a second http service on 8090.
+
+app = "breakwater-keeper"
+primary_region = "iad"
+
+[build]
+  dockerfile = "keeper/Dockerfile"
+
+[env]
+  DEPLOYMENT = "/app/deployments/base-sepolia.json"
+  PORT = "8080"
+  # Same port as status so one Fly HTTPS URL serves /healthz, /activity, /stats
+  INDEXER_PORT = "8080"
+  INSTANCE = "keeper-base-1"
+  INDEXER_FILE = "/data/index.json"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[mounts]
+  source = "keeper_data"
+  destination = "/data"

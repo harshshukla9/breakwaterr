@@ -7,9 +7,14 @@ contracts/broadcast/
 !.env.example
 *.log
 .DS_Store
-# local deploy outputs (contracts/script/DeployLocal.s.sol)
+# local / testnet deploy outputs (commit base-sepolia.json after a real Base Sepolia broadcast)
 deployments/*.json
+!deployments/base-sepolia.example.json
 index.json
+# npm run dev runtime (pids, logs, indexer snapshot)
+.dev/
+# reference UI clone (not part of Breakwater)
+bilvia/
 
 # app build output
 app/.next/

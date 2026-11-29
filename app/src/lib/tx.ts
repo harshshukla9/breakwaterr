@@ -23,6 +23,7 @@ const ERRORS: Record<string, string> = {
   InsufficientGas: "The transaction ran out of gas inside a guard check. Retry with a higher gas limit.",
 };
 
+/** Turn wallet / RPC / viem failures into a readable string (never "[object Object]"). */
 export function explain(err: unknown): string {
   if (err instanceof BaseError) {
     if (err.walk((e) => e instanceof UserRejectedRequestError)) return "Cancelled in the wallet.";
@@ -33,9 +34,28 @@ export function explain(err: unknown): string {
       if (name) return `Reverted: ${name}`;
       if (r.reason) return `Reverted: ${r.reason}`;
     }
-    return err.shortMessage;
+    return err.shortMessage || err.message;
   }
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof Error) return err.message || err.name;
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object") {
+    const o = err as { shortMessage?: unknown; message?: unknown; reason?: unknown; code?: unknown; data?: unknown };
+    const msg = [o.shortMessage, o.message, o.reason].find((v) => typeof v === "string" && v.length > 0);
+    if (typeof msg === "string") return msg;
+    if (o.code !== undefined) {
+      try {
+        return `Wallet error ${String(o.code)}: ${JSON.stringify(err)}`;
+      } catch {
+        return `Wallet error ${String(o.code)}`;
+      }
+    }
+    try {
+      return JSON.stringify(err);
+    } catch {
+      /* fall through */
+    }
+  }
+  return String(err);
 }
 
 /** Runs a step (returning a tx hash), waits for the receipt and reports progress. */

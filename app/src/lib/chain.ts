@@ -1,15 +1,20 @@
 import { createPublicClient, defineChain, http, parseAbi } from "viem";
 import { cfg } from "./config";
+import { chainMeta } from "./chains";
+
+const meta = chainMeta(cfg.chainId);
 
 export const chain = defineChain({
   id: cfg.chainId,
-  name: cfg.chainId === 196 ? "X Layer" : cfg.chainId === 31337 ? "Local (anvil)" : `Chain ${cfg.chainId}`,
-  nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
-  rpcUrls: { default: { http: [cfg.rpcUrl] } },
-  blockExplorers: cfg.explorer ? { default: { name: "Explorer", url: cfg.explorer } } : undefined,
+  name: meta.name,
+  nativeCurrency: meta.nativeCurrency,
+  rpcUrls: { default: { http: [cfg.rpcUrl || meta.defaultRpc] } },
+  blockExplorers: cfg.explorer || meta.defaultExplorer
+    ? { default: { name: "Explorer", url: cfg.explorer || meta.defaultExplorer } }
+    : undefined,
 });
 
-export const publicClient = createPublicClient({ chain, transport: http(cfg.rpcUrl) });
+export const publicClient = createPublicClient({ chain, transport: http(cfg.rpcUrl || meta.defaultRpc) });
 
 export const erc20Abi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
@@ -29,3 +34,11 @@ export const feedAbi = parseAbi([
 ]);
 export const oracleAbi = parseAbi(["function price() view returns (uint256)"]);
 export const calendarAbi = parseAbi(["function lookup(uint256 day) view returns (bool, bool, bool)"]);
+export const faucetAbi = parseAbi([
+  "function claim()",
+  "function canClaim(address account) view returns (bool)",
+  "function readyAt(address account) view returns (uint256)",
+  "function usdcAmount() view returns (uint256)",
+  "function cooldown() view returns (uint256)",
+  "function lastClaim(address account) view returns (uint256)",
+]);

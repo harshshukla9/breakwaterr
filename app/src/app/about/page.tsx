@@ -63,6 +63,9 @@ export default function About() {
               <tr><th>PlanManager</th><td><Addr a={cfg.planManager} /></td></tr>
               <tr><th>HolidayCalendar</th><td><Addr a={cfg.calendar} /></td></tr>
               <tr><th>BreakwaterAccount (7702)</th><td><Addr a={cfg.account} /></td></tr>
+              {cfg.faucet && (
+                <tr><th>Testnet faucet</th><td><Addr a={cfg.faucet} /></td></tr>
+              )}
               <tr><th>Morpho vault</th><td><Addr a={meta?.vault} /></td></tr>
               <tr><th>Borrow market collateral</th><td><Addr a={meta?.market.collateralToken} /></td></tr>
             </tbody>

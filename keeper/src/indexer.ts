@@ -300,29 +300,41 @@ export class ActivityIndexer {
     renameSync(this.file + ".tmp", this.file);
   }
 
-  /** GET /activity?account=&limit=&before=, GET /stats. CORS open: the data is public chain data. */
+  /**
+   * Handle GET /activity and /stats. Returns true when the path was claimed.
+   * CORS open: the data is public chain data.
+   */
+  handle(req: { url?: string }, res: { writeHead: Function; end: Function }): boolean {
+    const url = new URL(req.url ?? "/", "http://x");
+    if (url.pathname !== "/activity" && url.pathname !== "/stats") return false;
+    const json = (code: number, body: unknown) => {
+      res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*" });
+      res.end(JSON.stringify(body));
+    };
+    try {
+      if (url.pathname === "/activity") {
+        const account = url.searchParams.get("account") ?? undefined;
+        json(200, {
+          syncedTo: Number(this.syncedTo),
+          items: this.query({
+            account,
+            limit: Number(url.searchParams.get("limit") ?? 50),
+            before: url.searchParams.get("before") ?? undefined,
+          }),
+        });
+      } else json(200, this.stats());
+    } catch (err) {
+      json(400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  /** GET /activity?account=&limit=&before=, GET /stats. */
   serve(port: number): Server {
     const server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      const json = (code: number, body: unknown) => {
-        res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*" });
-        res.end(JSON.stringify(body));
-      };
-      try {
-        if (url.pathname === "/activity") {
-          const account = url.searchParams.get("account") ?? undefined;
-          json(200, {
-            syncedTo: Number(this.syncedTo),
-            items: this.query({
-              account,
-              limit: Number(url.searchParams.get("limit") ?? 50),
-              before: url.searchParams.get("before") ?? undefined,
-            }),
-          });
-        } else if (url.pathname === "/stats") json(200, this.stats());
-        else json(404, { error: "not found" });
-      } catch (err) {
-        json(400, { error: err instanceof Error ? err.message : String(err) });
+      if (!this.handle(req, res)) {
+        res.writeHead(404, { "content-type": "application/json", "access-control-allow-origin": "*" });
+        res.end(JSON.stringify({ error: "not found" }));
       }
     });
     server.listen(port);

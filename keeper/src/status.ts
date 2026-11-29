@@ -83,8 +83,13 @@ export class Status {
     };
   }
 
-  serve(port: number): Server {
+  /**
+   * Serve status routes, optionally sharing the port with another handler (activity indexer).
+   * `extra` runs first and may claim /activity and /stats.
+   */
+  serve(port: number, extra?: (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => boolean): Server {
     const server = createServer((req, res) => {
+      if (extra?.(req, res)) return;
       const path = (req.url ?? "/").split("?")[0];
       if (path === "/status.json") {
         res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });

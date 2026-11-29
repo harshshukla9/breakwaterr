@@ -34,8 +34,16 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function provider(): EIP1193Provider | undefined {
-  const w = window as unknown as { okxwallet?: EIP1193Provider; ethereum?: EIP1193Provider };
-  return w.okxwallet ?? w.ethereum;
+  const w = window as unknown as { ethereum?: EIP1193Provider & { providers?: EIP1193Provider[] }; okxwallet?: EIP1193Provider };
+  const eth = w.ethereum;
+  if (eth?.providers?.length) {
+    return (
+      eth.providers.find((p) => (p as { isMetaMask?: boolean }).isMetaMask) ??
+      eth.providers.find((p) => !(p as { isOkxWallet?: boolean; isOKExWallet?: boolean }).isOkxWallet) ??
+      eth.providers[0]
+    );
+  }
+  return eth ?? w.okxwallet;
 }
 
 let account: Address | undefined;
@@ -148,7 +156,7 @@ async function refresh() {
 async function connect() {
   const p = provider();
   if (!p) {
-    log("No wallet found. Open this page in OKX Wallet's browser or a browser with an EVM wallet.", "bad");
+    log("No wallet found. Install MetaMask or another EVM wallet, then reload.", "bad");
     return;
   }
   const [a] = (await p.request({ method: "eth_requestAccounts" })) as Address[];
