@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Asset } from "@/lib/config";
+import { AssetSymbol } from "@/components/AssetSymbol";
 import {
   fetchDca,
   marketApiBase,
@@ -86,7 +87,10 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
                   }}
                   onClick={() => setFocus(q.symbol)}
                 >
-                  <div className="k">{q.symbol}</div>
+                  <div className="k">
+                    <AssetSymbol symbol={q.symbol} size={20} />
+                    {q.name ? <span className="small mut" style={{ display: "block", marginTop: 4, fontWeight: 500 }}>{q.name}</span> : null}
+                  </div>
                   <div className="v">{money(q.price)}</div>
                   <div className="s" style={{ color: up ? "#08765D" : "#8E343C" }}>
                     {pct(q.changePercent)} today · {q.marketState ?? "—"}
@@ -102,18 +106,23 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
         <div className="dashboard-card stack">
           <div className="row between">
             <div>
-              <h2 style={{ margin: 0 }}>Earnings for {focus}</h2>
+              <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                Earnings for <AssetSymbol symbol={focus} size={24} />
+              </h2>
               <p className="dashboard-muted small" style={{ margin: "4px 0 0" }}>
                 Recent quarters: actual EPS vs Wall Street estimate, plus the next estimate when available.
               </p>
             </div>
-            <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Stock for earnings">
-              {baseSymbols.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+            <div className="row" style={{ gap: 8, alignItems: "center" }}>
+              <AssetSymbol symbol={focus} size={20} />
+              <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Stock for earnings">
+                {baseSymbols.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           {overviewLoading && <p className="mut">Loading earnings…</p>}
           {overviewError && <div className="notice warn">{overviewError}</div>}
@@ -180,13 +189,16 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
           <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>
             <div className="field">
               <label htmlFor="dca-sym">Stock</label>
-              <select id="dca-sym" value={focus} onChange={(e) => setFocus(e.target.value)}>
-                {baseSymbols.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                <AssetSymbol symbol={focus} size={22} />
+                <select id="dca-sym" value={focus} onChange={(e) => setFocus(e.target.value)}>
+                  {baseSymbols.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="field">
               <label htmlFor="dca-amt">USDC each buy</label>

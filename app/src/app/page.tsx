@@ -5,6 +5,7 @@ import { formatUnits } from "viem";
 import { PROFILES } from "@sdk/decode.ts";
 import { priceToUsd } from "@sdk/position.ts";
 import { Activity } from "@/components/Activity";
+import { AssetSymbol } from "@/components/AssetSymbol";
 import { Faucet } from "@/components/Faucet";
 import { GuardRules } from "@/components/GuardRules";
 import { MarketInsights } from "@/components/MarketInsights";
@@ -82,7 +83,9 @@ export default function Dashboard() {
 
       <div className="grid g4">
         <div className="dashboard-card stat">
-          <div className="k">Cash in vault</div>
+          <div className="k">
+            <AssetSymbol symbol="USDC" size={18} /> in vault
+          </div>
           <div className="v">{usd(v.vaultAssets, meta.usdcDecimals)}</div>
           <div className="s">
             {isMockStack
@@ -93,14 +96,16 @@ export default function Dashboard() {
         <div className="dashboard-card stat">
           <div className="k">xStocks you hold</div>
           <div className="v">{`$${stocksUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}</div>
-          <div className="s">
+          <div className="s" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
             {heldSymbols.length
-              ? `${heldSymbols.join(", ")} · wallet + any collateral`
+              ? heldSymbols.map((s) => <AssetSymbol key={s} symbol={s} size={18} showUnderlying />)
               : "No shares yet — create a plan to start buying"}
           </div>
         </div>
         <div className="dashboard-card stat">
-          <div className="k">USDC borrowed</div>
+          <div className="k">
+            <AssetSymbol symbol="USDC" size={18} /> borrowed
+          </div>
           <div className="v">{usd(v.debt, meta.usdcDecimals)}</div>
           <div className="s">
             {v.debt > 0n
@@ -139,13 +144,21 @@ export default function Dashboard() {
             <>
               <p>
                 Buys <strong>{usd(plan.amount, meta.usdcDecimals)}</strong>{" "}
-                {CADENCE[plan.period] ?? `every ${plan.period / 86400} days`} into{" "}
+                {CADENCE[plan.period] ?? `every ${plan.period / 86400} days`} into
+              </p>
+              <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
                 {Array.from({ length: plan.n }, (_, i) => {
                   const a = meta.assets.find((x) => x.address.toLowerCase() === plan.tokens[i].toLowerCase());
-                  return `${a?.symbol ?? plan.tokens[i].slice(0, 8)} (${plan.weights[i] / 100}%)`;
-                }).join(" · ")}
-                {plan.hoursOnly ? ". Only during market hours." : "."}
-              </p>
+                  const sym = a?.symbol ?? plan.tokens[i].slice(0, 8);
+                  return (
+                    <span key={sym} className="row" style={{ gap: 6 }}>
+                      <AssetSymbol symbol={sym} size={20} showUnderlying />
+                      <span className="mut small">({plan.weights[i] / 100}%)</span>
+                    </span>
+                  );
+                })}
+                {plan.hoursOnly ? <span className="mut small">Market hours only</span> : null}
+              </div>
               <p className="mut">
                 {!plan.active
                   ? "Plan is paused — resume it when you want buys to continue."
@@ -179,7 +192,9 @@ export default function Dashboard() {
                     .filter((h) => h.bal > 0n)
                     .map((h) => (
                       <tr key={h.address}>
-                        <td>{h.symbol}</td>
+                        <td>
+                          <AssetSymbol symbol={h.symbol} showUnderlying />
+                        </td>
                         <td className="num">
                           {Number(formatUnits(h.bal, h.decimals)).toLocaleString("en-US", { maximumFractionDigits: 4 })}
                         </td>
@@ -188,7 +203,12 @@ export default function Dashboard() {
                     ))}
                   {v.collateral > 0n && (
                     <tr>
-                      <td>{meta.collateral?.symbol ?? "Collateral"} (supplied to Morpho)</td>
+                      <td>
+                        <AssetSymbol symbol={meta.collateral?.symbol ?? "Collateral"} showUnderlying />
+                        <span className="small mut" style={{ marginLeft: 8 }}>
+                          supplied to Morpho
+                        </span>
+                      </td>
                       <td className="num">
                         {Number(formatUnits(v.collateral, meta.collateralDecimals)).toLocaleString("en-US", {
                           maximumFractionDigits: 4,

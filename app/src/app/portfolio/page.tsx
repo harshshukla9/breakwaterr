@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { formatUnits } from "viem";
 import { PROFILES } from "@sdk/decode.ts";
+import { AssetSymbol } from "@/components/AssetSymbol";
 import { LiveYieldBadge, useLiveYieldAccrual } from "@/components/LiveYieldTicker";
 import { useAccountData, useMarket, useMeta } from "@/lib/data";
 import { useWallet } from "@/lib/wallet";
@@ -147,15 +148,17 @@ function PortfolioBody({
             </thead>
             <tbody>
               <tr>
-                <td>USDC</td>
+                <td>
+                  <AssetSymbol symbol="USDC" />
+                </td>
                 <td className="mut">Wallet</td>
                 <td className="num">{walletUsdc.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                 <td className="num">{money(walletUsdc)}</td>
               </tr>
               <tr className="portfolio-yield-row">
                 <td>
-                  USDC
-                  <div className="small" style={{ color: "#08765D" }}>
+                  <AssetSymbol symbol="USDC" />
+                  <div className="small" style={{ color: "#08765D", marginTop: 4, marginLeft: 30 }}>
                     Earning · {yieldLive.apyLabel}
                   </div>
                 </td>
@@ -172,7 +175,9 @@ function PortfolioBody({
                 .filter((h) => h.bal > 0n)
                 .map((h) => (
                   <tr key={h.address}>
-                    <td>{h.symbol}</td>
+                    <td>
+                      <AssetSymbol symbol={h.symbol} showUnderlying />
+                    </td>
                     <td className="mut">Wallet</td>
                     <td className="num">{h.shares.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                     <td className="num">{money(h.value)}</td>
@@ -180,7 +185,9 @@ function PortfolioBody({
                 ))}
               {v.collateral > 0n && (
                 <tr>
-                  <td>{meta.collateral?.symbol ?? "Collateral"}</td>
+                  <td>
+                    <AssetSymbol symbol={meta.collateral?.symbol ?? "Collateral"} showUnderlying />
+                  </td>
                   <td className="mut">Supplied (Morpho)</td>
                   <td className="num">{collShares.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                   <td className="num">{money(collateralUsd)}</td>

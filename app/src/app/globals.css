@@ -310,6 +310,24 @@ section[id] { scroll-margin-top: 32px; }
 .dashboard-yield-change[data-direction="up"] { color: #08765d; }
 .dashboard-yield-change[data-direction="down"] { color: #963f45; }
 
+.asset-symbol {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-weight: 650; min-width: 0;
+}
+.asset-symbol-icon {
+  width: 22px; height: 22px; border-radius: 6px;
+  object-fit: contain; background: #fff;
+  border: 1px solid rgba(36, 76, 112, .12); flex-shrink: 0;
+}
+.asset-symbol-fallback {
+  display: inline-grid; place-items: center;
+  border-radius: 6px; flex-shrink: 0;
+  background: rgba(0, 143, 170, .18); color: #175775; font-weight: 800;
+  border: 1px solid rgba(36, 76, 112, .12);
+}
+.asset-symbol-text { line-height: 1.2; }
+.asset-symbol-option { display: inline-flex; align-items: center; gap: 8px; }
+
 .portfolio-yield-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .portfolio-live-tick {
   font-size: 12px; font-weight: 700; color: #08765d;
