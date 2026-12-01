@@ -14,6 +14,9 @@
     "check": "node scripts/check.mjs",
     "deploy:base-sepolia": "node scripts/deploy-base-sepolia.mjs",
     "enrich:base-sepolia": "node scripts/enrich-deployment.mjs deployments/base-sepolia.json",
-    "build:app:base": "BREAKWATER_DEPLOYMENT=../deployments/base-sepolia.json npm run build --prefix app"
+    "build:app:base": "node scripts/build-app.mjs deployments/base-sepolia.json",
+    "enrich:xlayer": "node scripts/enrich-deployment.mjs deployments/xlayer.json",
+    "build:app:xlayer": "node scripts/build-app.mjs deployments/xlayer.json",
+    "check:xlayer": "node keeper/scripts/check-xlayer.ts"
   }
 }

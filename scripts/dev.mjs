@@ -10,8 +10,11 @@
  * Flags:
  *   --no-app       skip the Next.js app
  *   --skip-setup   do not auto-run setup when deps are missing
+ *   --static       build the app and serve the production export instead of next dev
+ *   --port-offset=N  shift every port by N (1 to 9) to run next to another stack
  */
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   ANVIL_TIMESTAMP,
@@ -19,6 +22,7 @@ import {
   DEV_DIR,
   KEEPER_KEY,
   PORTS,
+  PORT_OFFSET,
   ROOT,
   attachLog,
   checkTools,
@@ -32,7 +36,8 @@ import {
   isAlive,
   killTree,
   log,
-  readPid,
+  ownedPid,
+  portInUse,
   run,
   runSync,
   waitForHttp,
@@ -95,8 +100,8 @@ async function ensureSetup() {
 
 async function stopStale() {
   for (const name of ["app", "keeper", "anvil"]) {
-    const pid = readPid(name);
-    if (pid && isAlive(pid)) {
+    const pid = ownedPid(name);
+    if (pid) {
       log(`stopping previous ${name} (pid ${pid})`);
       killTree(pid, "SIGTERM");
       await sleep(300);
@@ -104,7 +109,16 @@ async function stopStale() {
     }
     clearPid(name);
   }
-  for (const port of Object.values(PORTS)) await freePort(port);
+  for (const [name, port] of Object.entries(PORTS)) {
+    if (name === "app" && args.has("--no-app")) continue;
+    await freePort(port);
+    if (await portInUse(port)) {
+      die(
+        `port ${port} (${name}) is in use by a process this script did not start.\n` +
+          `Stop it, or run a second stack: npm run dev -- --port-offset=${Math.min(PORT_OFFSET + 1, 9)}`,
+      );
+    }
+  }
 }
 
 async function startAnvil() {
@@ -132,13 +146,15 @@ async function deployLocal() {
       `http://127.0.0.1:${PORTS.anvil}`,
       "--broadcast",
     ],
-    { cwd: `${ROOT}/contracts` },
+    { cwd: `${ROOT}/contracts`, env: { DEPLOYMENT_OUT: `../deployments/${path.basename(DEPLOYMENT)}` } },
   );
   if (!existsSync(DEPLOYMENT)) die(`expected ${DEPLOYMENT} after deploy`);
   log(`wrote ${DEPLOYMENT}`);
 }
 
 async function startKeeper() {
+  // The chain is new on every run, so an index from the last one would show old events and skip new ones.
+  rmSync(path.join(DEV_DIR, "index.json"), { force: true });
   log(`starting keeper (status :${PORTS.keeper}, indexer :${PORTS.indexer})…`);
   const child = run("npm", ["start"], {
     cwd: `${ROOT}/keeper`,
@@ -165,18 +181,23 @@ async function startApp() {
     log("skipping app (--no-app)");
     return;
   }
-  log(`starting app on :${PORTS.app}…`);
-  const child = run("npm", ["run", "dev", "--", "-p", String(PORTS.app)], {
-    cwd: `${ROOT}/app`,
-    env: {
-      BREAKWATER_DEPLOYMENT: DEPLOYMENT,
-      BREAKWATER_RPC: `http://127.0.0.1:${PORTS.anvil}`,
-      BREAKWATER_INDEXER: `http://localhost:${PORTS.indexer}`,
-      BREAKWATER_KEEPER: `http://localhost:${PORTS.keeper}`,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
-  });
+  const env = {
+    BREAKWATER_DEPLOYMENT: DEPLOYMENT,
+    BREAKWATER_RPC: `http://127.0.0.1:${PORTS.anvil}`,
+    BREAKWATER_INDEXER: `http://localhost:${PORTS.indexer}`,
+    BREAKWATER_KEEPER: `http://localhost:${PORTS.keeper}`,
+  };
+  const io = { stdio: ["ignore", "pipe", "pipe"], detached: true };
+  let child;
+  if (args.has("--static")) {
+    log("building the app (production export)…");
+    await runSync("npm", ["run", "build"], { cwd: `${ROOT}/app`, env });
+    log(`serving app/out on :${PORTS.app}…`);
+    child = run("node", ["scripts/serve-static.mjs", "app/out", String(PORTS.app)], io);
+  } else {
+    log(`starting app on :${PORTS.app}…`);
+    child = run("npm", ["run", "dev", "--", "-p", String(PORTS.app)], { cwd: `${ROOT}/app`, env, ...io });
+  }
   attachLog(child, "app");
   track("app", child);
   await waitForHttp(`http://127.0.0.1:${PORTS.app}`, { label: "app", timeoutMs: 120_000 });
@@ -192,8 +213,8 @@ function banner() {
 │  Keeper     http://localhost:${PORTS.keeper}              │
 │  Activity   http://localhost:${PORTS.indexer}/activity    │
 │  Anvil RPC  http://127.0.0.1:${PORTS.anvil}           │
-│  Deploy     deployments/local.json           │
-│  Logs       .dev/*.log                       │
+│  Deploy     ${`deployments/${path.basename(DEPLOYMENT)}`.padEnd(33)}│
+│  Logs       ${`${path.relative(ROOT, DEV_DIR)}${path.sep}*.log`.padEnd(33)}│
 ├──────────────────────────────────────────────┤
 │  Ctrl+C to stop all services                 │
 └──────────────────────────────────────────────┘
