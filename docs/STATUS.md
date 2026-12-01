@@ -1,12 +1,21 @@
 # Status
 
-Last updated: Nov 29, 2026.
+Last updated: Dec 2, 2026.
+
+> **Mainnet blocker:** the X Layer vault is a Morpho Vault V2, where `maxWithdraw` always returns 0. `PlanManager` reads
+> that as no cash, so it would skip every buy. This needs a contract change. The planned NVDAx / SPYx basket does not
+> work on Uniswap v3 either. See [XLAYER.md](XLAYER.md), and run `npm run check:xlayer`.
 
 ## Done
 
 | Area | State |
 | --- | --- |
 | Base Sepolia public demo | `DeployBaseSepolia.s.sol` + `TestnetFaucet` (capped USDC/NVDAx/SPYx, 24h cooldown). App chain meta for 84532 (ETH, Basescan, HTTPS RPC), faucet CTA, Alice/Twin hidden off anvil. Keeper ETH/Base Sepolia naming, shared-port indexer for Fly, `.env.base-sepolia.example`, Dockerfile + `fly.toml`. Guide: [BASE_SEPOLIA.md](BASE_SEPOLIA.md). **Broadcast to real Base Sepolia still needs a funded deployer + keeper host.** |
+| X Layer checks | `npm run check:xlayer` (read-only) checks the vault, Morpho market, price feeds, Uniswap prices and, once deployed, the contracts. Templates: `deployments/xlayer.example.json`, `keeper/.env.xlayer.example`, `keeper/fly.xlayer.toml`. Results: [XLAYER.md](XLAYER.md). |
+| Country blocking | `app/vercel.json` follows the issuer's list. It only works on Vercel and has not been tested on a live site. It does not cover DeWEB or direct contract calls. The country list needs legal advice. |
+| USDT0 and deposit limit | Onboarding can convert USDT0 to USDC (tested on an X Layer fork, not with a real wallet). `maxDepositUsd` limits the first deposit in the app only; the contracts do not enforce it. |
+| Local tools on Windows | `npm run dev`, `stop`, `setup`, `check` and `build:app:*` have Windows support. `--port-offset=N` runs a second stack, and `--static` serves the production build. |
+| Submission | Draft description and video script: [SUBMISSION.md](SUBMISSION.md). |
 | Circuits C1 to C4 | Built, tested exhaustively against spec functions (C1 2^17, C2 2^13, C3 2^19 inputs, C4 all state/input pairs), all within the 150-gate budget. TAP-02 simulator checked against the published conformance vectors. |
 | Real processor | Fork test tapes out C1 to C4 on the X Layer processor `0x57F3…A355` and fuzzes its outputs against the reference rules. All pass. |
 | GuardRouter | Clock inputs from `block.timestamp` (UTC day, slot, US DST) plus `HolidayCalendar`. C2 → C1 / C3 decisions, C4 latch, `Decision` events, fail-closed on processor errors, 24-hour timelocked circuit switch with pinned netlist hashes, guardian pause, owner reset after a 1-hour cooldown. |
@@ -23,20 +32,22 @@ Last updated: Nov 29, 2026.
 | Demo | `keeper/scripts/demo.ts`: the PRD video scenes, time-compressed on anvil. The unguarded twin ends liquidatable; the Breakwater account ends healthy. |
 | CI | `.github/workflows/ci.yml`: circuits (with a check that the netlists match the committed build), contracts, fork tests (allowed to fail on an RPC outage), keeper with the anvil e2e, app and DeWEB builds. |
 | Local stack | `script/DeployLocal.s.sol`: mock processor running the real C1 to C4 netlists, mock USDC, xStocks, vault, Morpho, DEX and TapeSend hub. Alice is onboarded with a $50 weekly plan; the twin is a plain Morpho user. Writes `deployments/local.json` for the keeper, app and DeWEB build. |
-| Tests | 56 contract tests, fork suites for the processor and Uniswap, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving with one TapeSend alert, indexer feed, sdk clock vs chain). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
+| Tests | 58 contract tests, fork suites for the processor and Uniswap, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving with one TapeSend alert, indexer feed, sdk clock vs chain). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
 
 ## Verification checklist
 
 - [x] TapeOut `eval` / `step` signatures, input packing (LSB first), netlist format (TAP-02), mint and tape-out
       flow (ERC-1155 NAND/LATCH transistors, `tapeout(nl, nIn, nOut)`). Cost: about 0.036 OKB for all four.
-- [ ] Morpho on X Layer: vault address, xStocks market IDs, LLTVs and oracles (the tests assume LLTV 62.5%)
-- [ ] Chainlink feeds on X Layer for the chosen xStocks: 24/5 or 24/7, heartbeat values
-- [x] Router: Uniswap v3 on X Layer (addresses checked on a fork). Still to check: pool depth for each chosen xStock
+- [x] Morpho on X Layer: addresses, market IDs, LLTVs (77% and 86%, not 62.5%) and oracles. **The vault does not work
+      with PlanManager**
+- [x] Chainlink feeds on X Layer: 24/5, 24-hour heartbeat, and for the wrapped tokens (wTSLAx, not TSLAx)
+- [x] Router: Uniswap v3 on X Layer. Depth checked Dec 2: wTSLAx works, wNVDAx is too thin, wSPYx has no route
 - [ ] EIP-7702 delegation on chain 196 with OKX Wallet
 - [x] DeWEB publish flow and fee (0.08 OKB through the Opener, read from the verified contract). Not yet sent
 - [x] TapeSend `send` selector confirmed in the hub implementation. Not yet sent on mainnet
-- [ ] xStocks eligibility rules and the countries to block
-- [ ] Check the 2026 and 2027 NYSE holidays and early closes in `HolidayCalendar` against the NYSE's published calendar
+- [ ] xStocks eligibility: the issuer's country list is applied on Vercel. Still needs legal advice, including on its
+      "qualified or professional investors" rule
+- [x] The 2026 and 2027 holidays and early closes in `HolidayCalendar` match the NYSE's published calendar (Dec 2)
 
 ## Decisions and departures from the PRD
 
@@ -73,11 +84,13 @@ Last updated: Nov 29, 2026.
 
 ## Next (needs funds, keys or a decision)
 
+0. **Fix the vault problem and choose the stocks** (contract work, see [XLAYER.md](XLAYER.md)). Steps 2, 4 and 5 depend on it.
 1. **Base Sepolia broadcast:** fund deployer + keeper, `npm run deploy:base-sepolia`, host keeper (Fly/Railway), `npm run build:app:base`, smoke-test MetaMask flow, commit `deployments/base-sepolia.json`.
 2. Mainnet X Layer: tape out C1 to C4, deploy with small caps, fill in the README submission table. Needs the
    deployer key and OKB.
-3. Real Morpho addresses on X Layer: vault, xStocks market IDs, LLTVs, oracles (the tests assume 62.5%).
+3. Done: real X Layer addresses, LLTVs and feeds are in `deployments/xlayer.example.json` and [XLAYER.md](XLAYER.md).
 4. X Layer keeper hosting: two instances with separate keys, staggered start, funded OKB, uptime check on `/healthz`.
 5. Publish the DeWEB edition (`node publish.mjs --yes`, about 0.08 OKB) and host the X Layer app.
-6. Check the NYSE 2026 and 2027 calendar, xStocks eligibility and blocked countries, and OKX Wallet 7702 on chain 196.
-7. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.
+6. Get legal advice on xStocks eligibility, test country blocking on the live site, and test OKX Wallet 7702 on chain 196.
+7. Contract decisions: a real cap per account, and the PRD's reward for outside callers who trigger a trim. Neither is built.
+8. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.

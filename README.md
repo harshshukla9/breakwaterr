@@ -68,7 +68,12 @@ npm run dev      # anvil → DeployLocal → keeper → app
 
 Ctrl+C stops everything. If ports are stuck: `npm run stop`.
 
-Flags: `npm run dev -- --no-app` skips the UI. Logs land in `.dev/`.
+Flags: `npm run dev -- --no-app` skips the UI, and `--static` serves the production build instead of `next dev`.
+Logs land in `.dev/`.
+
+If a port is busy, run a second stack with `npm run dev -- --port-offset=1` (app on 3001, keeper on 8081, activity on
+8091, anvil on 8546). Stop it with `npm run stop -- --port-offset=1`. On Windows, the scripts only stop processes they
+started. On macOS and Linux, they also stop whatever else is using those ports.
 
 ### Base Sepolia (public testnet)
 
@@ -86,6 +91,15 @@ npm install && npm start
 
 INDEXER_URL=https://<keeper-host> KEEPER_URL=https://<keeper-host> npm run enrich:base-sepolia
 npm run build:app:base            # static app/out for any host
+```
+
+### X Layer (mainnet)
+
+**Read [docs/XLAYER.md](docs/XLAYER.md) before deploying. It covers a blocker with the Morpho vault.** This check is
+read-only and needs no key:
+
+```sh
+npm run check:xlayer
 ```
 
 ### Manual / checks
