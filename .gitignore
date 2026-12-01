@@ -5,11 +5,13 @@ contracts/broadcast/
 .env
 .env.*
 !.env.example
+!.env.*.example
 *.log
 .DS_Store
 # local / testnet deploy outputs (commit base-sepolia.json after a real Base Sepolia broadcast)
 deployments/*.json
 !deployments/base-sepolia.example.json
+!deployments/xlayer.example.json
 index.json
 # npm run dev runtime (pids, logs, indexer snapshot)
 .dev/

@@ -1,0 +1,44 @@
+{
+  "chainId": 196,
+  "rpcUrl": "https://rpc.xlayer.tech",
+  "explorer": "https://www.oklink.com/xlayer",
+  "indexerUrl": "",
+  "keeperUrl": "",
+  "dewebUrl": "",
+  "startBlock": 0,
+  "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
+  "c1": 0,
+  "c2": 0,
+  "c3": 0,
+  "c4": 0,
+  "calendar": "0x0000000000000000000000000000000000000000",
+  "guardRouter": "0x0000000000000000000000000000000000000000",
+  "planManager": "0x0000000000000000000000000000000000000000",
+  "breakwaterAccount": "0x0000000000000000000000000000000000000000",
+  "swap": "0x0000000000000000000000000000000000000000",
+  "maxDepositUsd": 200,
+  "usdc": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+  "vault": "0x4802f950Ec247bcc9126ADF8e10ea025dEC3BB92",
+  "morpho": "0xeb00C490E888286357dC5B0a35D37D9260D11Ab5",
+  "market": {
+    "id": "0x4c9f59cd117fa58cc1e708deee2dd9ef08bdb537f870b1e61e5cfa2419a11445",
+    "collateral": "0xc3FdBe3A68EE5dE461D30415a8165cf9Aefe1171",
+    "oracle": "0x6290DD1F38FEbAc7B85b9E317086E907303587c3",
+    "irm": "0x5688FF1aBC4089cB69dC0F56727E696A49D77E24",
+    "lltv": "770000000000000000"
+  },
+  "usdt0": {
+    "token": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "router": "0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA",
+    "quoter": "0xD1b797D92d87B688193A2B976eFc8D577D204343",
+    "fee": 100
+  },
+  "assets": [
+    {
+      "address": "0xc3FdBe3A68EE5dE461D30415a8165cf9Aefe1171",
+      "symbol": "wTSLAx",
+      "feed": "0xf35fE36ad2A24e8197A048135b3d1787b5665AB9",
+      "heartbeat": 86400
+    }
+  ]
+}

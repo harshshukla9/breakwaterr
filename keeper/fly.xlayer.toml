@@ -1,0 +1,48 @@
+# X Layer keeper, first instance. Deploy from the repo root once deployments/xlayer.json exists:
+#   fly apps create breakwater-keeper-xlayer
+#   fly volumes create keeper_data --region sin --size 1 -a breakwater-keeper-xlayer
+#   fly secrets set KEEPER_KEY=0x... -a breakwater-keeper-xlayer
+#   fly deploy -a breakwater-keeper-xlayer --config keeper/fly.xlayer.toml --dockerfile keeper/Dockerfile
+#
+# Run the second instance with another provider so one outage cannot stop both. Build the same Dockerfile, use its
+# own KEEPER_KEY, and set INSTANCE=keeper-xlayer-2, START_DELAY_MS=15000 and INDEXER_PORT=0.
+# Point an uptime check at /healthz on both.
+
+app = "breakwater-keeper-xlayer"
+primary_region = "sin"
+
+[build]
+  dockerfile = "keeper/Dockerfile"
+
+[env]
+  DEPLOYMENT = "/app/deployments/xlayer.json"
+  RPC_URL = "https://rpc.xlayer.tech"
+  LOG_WINDOW = "100"
+  PORT = "8080"
+  INDEXER_PORT = "8080"
+  INSTANCE = "keeper-xlayer-1"
+  INDEXER_FILE = "/data/index.json"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # A stopped keeper cannot trim anyone, so it must never scale to zero.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[mounts]
+  source = "keeper_data"
+  destination = "/data"
