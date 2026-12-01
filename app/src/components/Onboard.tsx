@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import { parseAbi, parseUnits } from "viem";
 import { PROFILES } from "@sdk/decode.ts";
 import { publicClient } from "@/lib/chain";
-import { isLocal, isMockStack } from "@/lib/config";
-import type { AccountData, Meta } from "@/lib/data";
+import { cfg, isLocal, isMockStack } from "@/lib/config";
+import { usePoll, type AccountData, type Meta } from "@/lib/data";
 import { usd } from "@/lib/format";
 import { onboardCalls, sendCalls, type Strategy } from "@/lib/onboard";
 import { useTx } from "@/lib/tx";
+import { quoteUsdt0, usdt0Calls, useUsdt0 } from "@/lib/usdt0";
 import { useWallet } from "@/lib/wallet";
 import { Faucet } from "./Faucet";
 import { TxStatus } from "./ui";
@@ -21,22 +22,42 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
   const [deposit, setDeposit] = useState("200");
   const [cap, setCap] = useState("100");
   const [profile, setProfile] = useState(1);
+  const [swapIn, setSwapIn] = useState("");
   const [step, setStep] = useState<string>();
   const { tx, run, busy } = useTx(onDone);
 
   const strategy: Strategy = w.canSign7702 ? "7702" : w.atomicBatch ? "batch" : "sequential";
   const dep = safeParse(deposit, meta.usdcDecimals);
   const capUnits = safeParse(cap, meta.usdcDecimals);
+
+  // Optional USDT0 conversion. A quote only counts while it matches the amount on screen.
+  const usdt0 = useUsdt0(w.address, meta);
+  const swapUnits = usdt0 && swapIn.trim() ? safeParse(swapIn, meta.usdcDecimals) : 0n;
+  const quoted = usePoll(
+    usdt0 && swapUnits !== undefined && swapUnits > 0n ? () => quoteUsdt0(meta, swapUnits) : undefined,
+    [meta, swapUnits?.toString()],
+    15_000,
+  );
+  const quote = quoted.data && quoted.data.amountIn === swapUnits ? quoted.data : undefined;
+  const swapping = swapUnits !== 0n;
+  const swapTooMuch = !!usdt0 && swapUnits !== undefined && swapUnits > usdt0.balance;
+  const swapReady = !swapping || (!!quote?.ok && !swapTooMuch);
+
   const calls = useMemo(
     () =>
       now === undefined
         ? []
-        : onboardCalls(meta, { deposit: dep ?? 0n, maxPerTick: capUnits ?? 0n, profile, expiry: BigInt(now + 89 * 86400) }),
-    [meta, dep, capUnits, profile, now],
+        : [
+            ...(usdt0 && quote && w.address ? usdt0Calls(meta, w.address, usdt0, quote) : []),
+            ...onboardCalls(meta, { deposit: dep ?? 0n, maxPerTick: capUnits ?? 0n, profile, expiry: BigInt(now + 89 * 86400) }),
+          ],
+    [meta, dep, capUnits, profile, now, usdt0, quote, w.address],
   );
-  const tooMuch = dep !== undefined && dep > data.usdcBalance;
+  // Only the swap's guaranteed minimum counts, so the deposit cannot fail because of slippage.
+  const tooMuch = dep !== undefined && dep > data.usdcBalance + (swapping ? (quote?.minOut ?? 0n) : 0n);
+  const overLimit = cfg.maxDepositUsd > 0 && dep !== undefined && dep > parseUnits(String(cfg.maxDepositUsd), meta.usdcDecimals);
   const capTooHigh = capUnits !== undefined && capUnits > meta.maxTick;
-  const ok = dep !== undefined && capUnits !== undefined && capUnits > 0n && !tooMuch && !capTooHigh && now !== undefined;
+  const ok = dep !== undefined && capUnits !== undefined && capUnits > 0n && !tooMuch && !overLimit && swapReady && !capTooHigh && now !== undefined;
 
   return (
     <div className="stack">
@@ -52,8 +73,21 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
           <div className="field">
             <label htmlFor="dep">Deposit (USDC)</label>
             <input id="dep" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
-            <div className="small mut">Wallet: {usd(data.usdcBalance, meta.usdcDecimals)}</div>
+            <div className="small mut">
+              Wallet: {usd(data.usdcBalance, meta.usdcDecimals)}
+              {cfg.maxDepositUsd > 0 && <> · up to ${cfg.maxDepositUsd.toLocaleString("en-US")} while unaudited</>}
+            </div>
           </div>
+          {usdt0 && usdt0.balance > 0n && (
+            <div className="field">
+              <label htmlFor="usdt0">Convert USDT0 to USDC first (optional)</label>
+              <input id="usdt0" inputMode="decimal" placeholder="0" value={swapIn} onChange={(e) => setSwapIn(e.target.value)} />
+              <div className="small mut">
+                Wallet: {usd(usdt0.balance, meta.usdcDecimals)} USDT0
+                {quote?.ok && <> · you get at least {usd(quote.minOut, meta.usdcDecimals)} USDC</>}
+              </div>
+            </div>
+          )}
           <div className="field">
             <label htmlFor="cap">Most the keeper may spend per buy</label>
             <input id="cap" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} />
@@ -95,7 +129,21 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
             Keeper access ends after 89 days or when you revoke it.
           </p>
         </details>
-        {tooMuch && <div className="notice warn">That is more USDC than your wallet holds.</div>}
+        {tooMuch && (
+          <div className="notice warn">
+            {swapping ? "That is more USDC than you will have after converting." : "That is more USDC than your wallet holds."}
+          </div>
+        )}
+        {overLimit && (
+          <div className="notice warn">
+            This app accepts first deposits of up to ${cfg.maxDepositUsd.toLocaleString("en-US")} while the contracts are unaudited.
+          </div>
+        )}
+        {swapTooMuch && <div className="notice warn">That is more USDT0 than your wallet holds.</div>}
+        {swapping && quote && !quote.ok && (
+          <div className="notice warn">Uniswap is paying less than 99 cents per USDT0 right now, so converting is off.</div>
+        )}
+        {swapping && quoted.error && <div className="notice warn">Could not get a USDT0 price: {quoted.error}</div>}
         {capTooHigh && <div className="notice warn">The guard cannot express a cap above {usd(meta.maxTick, meta.usdcDecimals)}.</div>}
         <div className="row">
           <button

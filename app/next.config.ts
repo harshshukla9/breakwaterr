@@ -36,6 +36,8 @@ const config = {
   indexerUrl: process.env.BREAKWATER_INDEXER ?? dep.indexerUrl ?? (local ? "http://localhost:8090" : ""),
   keeperUrl: process.env.BREAKWATER_KEEPER ?? dep.keeperUrl ?? (local ? "http://localhost:8080" : ""),
   dewebUrl: dep.dewebUrl ?? "",
+  maxDepositUsd: Number(dep.maxDepositUsd ?? 0),
+  usdt0: dep.usdt0 ?? null,
 };
 
 const nextConfig: NextConfig = {
