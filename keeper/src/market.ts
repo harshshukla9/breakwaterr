@@ -1,14 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import YahooFinance from "yahoo-finance2";
+import { underlyingSymbol } from "../../sdk/symbols.ts";
 
 const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
-
-/** xStock tickers (NVDAx) → underlying equity (NVDA). */
-export function toUnderlying(symbol: string): string {
-  const s = symbol.trim().toUpperCase();
-  if (s.endsWith("X") && s.length > 1 && !["SPX", "VIX"].includes(s)) return s.slice(0, -1);
-  return s;
-}
 
 const ALLOWED = new Set([
   "NVDA",
@@ -30,7 +24,7 @@ const ALLOWED = new Set([
 ]);
 
 function assertSymbol(raw: string): string {
-  const sym = toUnderlying(raw);
+  const sym = underlyingSymbol(raw);
   if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(sym)) throw new Error(`Invalid symbol: ${raw}`);
   if (!ALLOWED.has(sym)) throw new Error(`Symbol not supported yet: ${sym}. Try NVDA, SPY, AAPL, MSFT…`);
   return sym;
@@ -149,11 +143,15 @@ async function fetchOverview(symbol: string): Promise<OverviewPayload> {
   if (cached) return cached;
   const [quote, summary] = await Promise.all([
     fetchQuote(symbol),
-    yf.quoteSummary(symbol, { modules: ["earnings", "earningsHistory", "calendarEvents"] }),
+    // ETFs such as SPY and QQQ have no earnings, and Yahoo answers with an error. Still show their price.
+    yf.quoteSummary(symbol, { modules: ["earnings", "earningsHistory", "calendarEvents"] }).catch((err: unknown) => {
+      if (err instanceof Error && /no fundamentals data/i.test(err.message)) return undefined;
+      throw err;
+    }),
   ]);
 
-  const chartQs = summary.earnings?.earningsChart?.quarterly ?? [];
-  const hist = summary.earningsHistory?.history ?? [];
+  const chartQs = summary?.earnings?.earningsChart?.quarterly ?? [];
+  const hist = summary?.earningsHistory?.history ?? [];
   const recent: EarningsQuarter[] = (chartQs.length ? chartQs : hist.map((h) => ({
     date: h.period,
     actual: h.epsActual ?? undefined,
@@ -183,15 +181,15 @@ async function fetchOverview(symbol: string): Promise<OverviewPayload> {
     };
   });
 
-  const cal = summary.calendarEvents?.earnings;
+  const cal = summary?.calendarEvents?.earnings;
   const earnDate = cal?.earningsDate?.[0] ? new Date(cal.earningsDate[0]).toISOString().slice(0, 10) : undefined;
   const nextEstimate = {
-    eps: summary.earnings?.earningsChart?.currentQuarterEstimate ?? cal?.earningsAverage,
+    eps: summary?.earnings?.earningsChart?.currentQuarterEstimate ?? cal?.earningsAverage,
     label:
-      summary.earnings?.earningsChart?.currentQuarterEstimateDate &&
-      summary.earnings?.earningsChart?.currentQuarterEstimateYear
+      summary?.earnings?.earningsChart?.currentQuarterEstimateDate &&
+      summary?.earnings?.earningsChart?.currentQuarterEstimateYear
         ? `${summary.earnings.earningsChart.currentQuarterEstimateDate}${summary.earnings.earningsChart.currentQuarterEstimateYear}`
-        : summary.earnings?.earningsChart?.currentCalendarQuarter,
+        : summary?.earnings?.earningsChart?.currentCalendarQuarter,
     earningsDate: earnDate,
     isEstimate: cal?.isEarningsDateEstimate,
   };

@@ -1,14 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { underlyingSymbol } from "@sdk/symbols.ts";
 import { cfg } from "./config";
 
-/** Strip trailing x from xStock symbols (NVDAx → NVDA). */
-export function underlyingSymbol(symbol: string): string {
-  const s = symbol.trim().toUpperCase();
-  if (s.endsWith("X") && s.length > 1 && !["SPX", "VIX"].includes(s)) return s.slice(0, -1);
-  return s;
-}
+export { underlyingSymbol };
 
 export function marketApiBase(): string {
   return (cfg.keeperUrl || cfg.indexerUrl || "").replace(/\/$/, "");

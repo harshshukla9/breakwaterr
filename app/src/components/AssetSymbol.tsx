@@ -38,7 +38,7 @@ function domainLogoUrl(domain: string) {
 export function assetLogoSrc(symbol: string): string {
   const raw = symbol.trim().toUpperCase();
   if (LOCAL[raw]) return LOCAL[raw];
-  const ticker = underlyingSymbol(raw);
+  const ticker = underlyingSymbol(symbol);
   if (LOCAL[ticker]) return LOCAL[ticker];
   return tickerLogoUrl(ticker);
 }
@@ -58,9 +58,9 @@ export function AssetSymbol({
 }) {
   const raw = symbol.trim();
   const upper = raw.toUpperCase();
-  const under = underlyingSymbol(upper);
+  const under = underlyingSymbol(raw);
   const isXStock = upper !== under && upper.endsWith("X");
-  const [src, setSrc] = useState(() => assetLogoSrc(upper));
+  const [src, setSrc] = useState(() => assetLogoSrc(raw));
   const [failed, setFailed] = useState(false);
 
   const label = showUnderlying && isXStock ? `${raw} · ${under}` : raw;
