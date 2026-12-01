@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path((?!unavailable).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(US|PR|GU|VI|AS|MP|UM|GB|IR|KP|SY|AF|BY|CF|CD|CU|ET|HT|IQ|LB|LY|ML|MZ|MM|NI|NG|PH|RU|SO|SS|SD|VE|YE|ZW)"
+        }
+      ],
+      "destination": "/unavailable.html",
+      "permanent": false
+    },
+    {
+      "source": "/:path((?!unavailable).*)",
+      "has": [
+        { "type": "header", "key": "x-vercel-ip-country", "value": "UA" },
+        { "type": "header", "key": "x-vercel-ip-country-region", "value": "(43|40|14|09)" }
+      ],
+      "destination": "/unavailable.html",
+      "permanent": false
+    }
+  ]
+}
