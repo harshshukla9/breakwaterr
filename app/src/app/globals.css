@@ -503,3 +503,87 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .pill.bad { background: rgba(251,231,229,.9); color: #8E343C; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
 .app-footer-note { max-width: 1040px; margin: 16px auto 0; padding: 0 4px 8px; font-size: 12px; color: rgba(36,76,112,.72); line-height: 1.7; }
+
+/* Small, purposeful feedback. Financial values stay still and readable. */
+:root { --motion-ease: cubic-bezier(.2, .75, .25, 1); }
+button, .btn, .hero-cta, a.pill, .dashboard-nav a {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease,
+    box-shadow .2s ease, transform .2s var(--motion-ease);
+}
+button:active:not(:disabled), .btn:active, .hero-cta:active, a.pill:active,
+.dashboard-nav a:active { transform: scale(.98); }
+button:disabled, button[aria-busy="true"] { transform: none; }
+input, select, .dashboard-field {
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+input:focus-visible, select:focus-visible, .dashboard-field:focus-visible {
+  border-color: #008FAA;
+  box-shadow: 0 0 0 4px rgba(0, 143, 170, .12);
+}
+input[type="checkbox"] { accent-color: #008FAA; cursor: pointer; }
+.check { transition: color .18s ease; }
+.check:has(input:checked) { color: #08765D; }
+.seg button.on { box-shadow: inset 0 -2px #008FAA; }
+.bar > span { transition: width .45s var(--motion-ease); }
+.bar > i { transition: left .45s var(--motion-ease); }
+.dashboard-nav a[aria-current="page"] { box-shadow: inset 0 0 0 1px rgba(0, 143, 170, .14); }
+.dashboard-nav a > svg, .cta-arrow, .footer-line > a > svg {
+  transition: transform .22s var(--motion-ease);
+}
+.nav-links a:not(.nav-waitlist) {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0 1px;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  transition: background-size .22s var(--motion-ease);
+}
+.nav-links a:focus-visible { background-size: 100% 1px; }
+.hero-cta:focus-visible .cta-arrow { transform: translateX(3px); }
+.hero h1, .hero-description { animation: bw-enter .65s var(--motion-ease) both; }
+.hero-description { animation-delay: .1s; }
+[data-revealed="true"] { animation: bw-enter .55s var(--motion-ease) both; }
+.dashboard-main { animation: bw-enter .3s var(--motion-ease); }
+.dashboard-dialog[open] { animation: connect-scale-in .22s var(--motion-ease); }
+.dashboard-dialog[open]::backdrop { animation: connect-fade-in .18s ease; }
+.tx-feedback { display: flex; align-items: flex-start; gap: 9px; animation: bw-enter .22s var(--motion-ease); }
+.tx-feedback > svg { flex-shrink: 0; margin-top: 1px; }
+.tx-feedback a { text-decoration: underline; text-underline-offset: 3px; }
+.tx-spinner { animation: dashboard-transaction-spin .85s linear infinite; }
+.dashboard-skeleton {
+  background-image: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .5) 50%, transparent 75%);
+  background-size: 220% 100%;
+  animation: bw-shimmer 1.8s ease-in-out infinite;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled):not([aria-busy="true"]), .btn:hover, a.pill:hover, .hero-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(36, 76, 112, .1);
+  }
+  button:active:not(:disabled), .btn:active, a.pill:active, .hero-cta:active { transform: scale(.98); }
+  .nav-links a:hover { background-size: 100% 1px; }
+  .hero-cta:hover .cta-arrow { transform: translateX(3px); }
+  .footer-line > a:hover > svg { transform: translate(2px, -2px); }
+  .dashboard-nav a:hover > svg { transform: translateY(-2px); }
+  .service-card { transition: box-shadow .25s ease, border-color .25s ease; }
+  .service-card:hover { border-color: rgba(36, 76, 112, .28); box-shadow: 0 12px 32px rgba(36, 76, 112, .08); }
+  .service-video .ambient-scene { transition: transform .6s var(--motion-ease); }
+  .service-card:hover .service-video .ambient-scene { transform: scale(1.025); }
+  tbody tr { transition: background-color .18s ease; }
+  tbody tr:hover { background: rgba(164, 223, 239, .16); }
+}
+@media (max-width: 700px) {
+  .nav-links[data-open="true"] { animation: bw-enter .2s var(--motion-ease); }
+}
+@keyframes bw-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes bw-shimmer { from { background-position: 150% 0; } to { background-position: -70% 0; } }
+/* Keep this last: reduced-motion applies to every interaction, including hover. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  button, .btn, a.pill, .hero-cta, .dashboard-nav a > svg, .cta-arrow,
+  .footer-line > a > svg, .service-card .service-video .ambient-scene { transform: none !important; }
+}
