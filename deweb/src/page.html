@@ -25,8 +25,11 @@
   <section class="card">
     <h2>Exits, never gated</h2>
     <p class="mut">These calls skip the guard circuits by design. They work even if the keeper, the circuits or the main app are down.</p>
+    <label for="withdraw-amount">Withdraw amount (USDC)</label>
+    <input id="withdraw-amount" inputmode="decimal" aria-describedby="withdraw-help">
+    <p id="withdraw-help" class="mut small">Leave blank to request the full vault balance. If liquidity is limited, enter a smaller amount.</p>
     <div class="row">
-      <button id="withdraw" disabled>Withdraw all cash</button>
+      <button id="withdraw" disabled>Withdraw</button>
       <button id="repay" disabled>Repay all debt from wallet</button>
     </div>
     <label class="check" id="sellrow" hidden><input type="checkbox" id="sell"> Sell enough collateral to repay any debt the vault withdrawal cannot cover</label>

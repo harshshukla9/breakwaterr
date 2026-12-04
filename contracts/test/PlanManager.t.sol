@@ -409,6 +409,31 @@ contract PlanManagerTest is Base {
     // Exits (GRD-3, GRD-4)
     // ---------------------------------------------------------------------------------------------
 
+    function test_withdraw_v1SucceedsForLiquidPartOfVaultBalance() public {
+        _withdrawLiquidPortion(false, 200e6);
+    }
+
+    function test_withdraw_v2SucceedsForLiquidPartOfVaultBalance() public {
+        _withdrawLiquidPortion(true, 0);
+    }
+
+    function _withdrawLiquidPortion(bool v2Limits, uint256 reportedLimit) internal {
+        onboard(alice, 500e6, Pins.SAFE);
+        vault.setLimits(v2Limits, 200e6);
+        uint256 balance = pm.accountView(alice).vaultAssets;
+        assertEq(balance, 500e6);
+        assertEq(vault.maxWithdraw(alice), reportedLimit);
+
+        vm.startPrank(alice);
+        vm.expectRevert();
+        pm.withdraw(balance);
+        pm.withdraw(200e6);
+        vm.stopPrank();
+
+        assertEq(usdc.balanceOf(alice), 200e6);
+        assertEq(pm.accountView(alice).vaultAssets, 300e6);
+    }
+
     function test_exits_workWithDeadProcessor() public {
         onboard(alice, 1000e6, Pins.BALANCED);
         _cashOut(alice, 10e18, 300e6);
