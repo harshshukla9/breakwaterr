@@ -4,6 +4,8 @@ Breakwater on Base Sepolia (84532) ships as a **mock-stack MVP**: real C1–C4 n
 
 [Live demo](https://breakwater-delta.vercel.app): connect a wallet on Base Sepolia, claim mock tokens, deposit, and save a plan. You'll need Base Sepolia ETH for gas. The public demo does not currently run a keeper or activity indexer, so saved plans do not buy automatically and the Activity feed is not connected.
 
+The Base Sepolia-only NVDAx and SPYx mock feeds return their last configured prices with the current block timestamp. The seeded prices ($200 and $600) do not expire or require a keeper to refresh them. These are demo prices, not live market data.
+
 - [PlanManager](https://sepolia.basescan.org/address/0x3c4E5a5c8870126eD4F9AD43aae8e4353910D420)
 - [GuardRouter](https://sepolia.basescan.org/address/0x4C56EA223b95bd86e44ad52B49aCa59d09629A46)
 - [TestnetFaucet](https://sepolia.basescan.org/address/0xC7E834662553Eda96c58312188fD0C4d7d055542)
