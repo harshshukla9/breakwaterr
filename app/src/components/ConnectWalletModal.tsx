@@ -36,9 +36,12 @@ export function ConnectWalletModal({
       if (!controls?.length) return;
       const first = controls[0];
       const last = controls[controls.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      // A provider may disable the focused button while a request is pending.
+      // Recover from a disabled control or focus falling back to the body.
+      const outsideControls = !Array.from(controls).includes(document.activeElement as HTMLElement);
+      if (outsideControls || (e.shiftKey && document.activeElement === first)) {
         e.preventDefault();
-        last.focus();
+        (e.shiftKey ? last : first).focus();
       } else if (!e.shiftKey && document.activeElement === last) {
         e.preventDefault();
         first.focus();
