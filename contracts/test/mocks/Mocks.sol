@@ -50,6 +50,8 @@ contract MockERC20 {
 /// @notice ERC-4626 with share accounting; `addYield` mints assets into the vault.
 contract MockVault is MockERC20 {
     MockERC20 public immutable assetToken;
+    bool public v2Limits;
+    uint256 public liquidity = type(uint256).max;
 
     constructor(MockERC20 a) MockERC20("Vault USDC", "vUSDC", 18) {
         assetToken = a;
@@ -78,7 +80,18 @@ contract MockVault is MockERC20 {
     }
 
     function maxWithdraw(address o) external view returns (uint256) {
-        return convertToAssets(balanceOf[o]);
+        if (v2Limits) return 0;
+        uint256 assets = previewRedeem(balanceOf[o]);
+        return assets < liquidity ? assets : liquidity;
+    }
+
+    function previewRedeem(uint256 shares) public view returns (uint256) {
+        return convertToAssets(shares);
+    }
+
+    function setLimits(bool v2Limits_, uint256 liquidity_) external {
+        v2Limits = v2Limits_;
+        liquidity = liquidity_;
     }
 
     function deposit(uint256 a, address r) external returns (uint256 s) {
@@ -88,6 +101,7 @@ contract MockVault is MockERC20 {
     }
 
     function withdraw(uint256 a, address r, address o) external returns (uint256 s) {
+        require(a <= liquidity);
         s = previewWithdraw(a);
         _spend(o, s);
         burn(o, s);
@@ -95,7 +109,8 @@ contract MockVault is MockERC20 {
     }
 
     function redeem(uint256 s, address r, address o) external returns (uint256 a) {
-        a = convertToAssets(s);
+        a = previewRedeem(s);
+        require(a <= liquidity);
         _spend(o, s);
         burn(o, s);
         assetToken.transfer(r, a);

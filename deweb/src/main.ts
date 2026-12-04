@@ -146,7 +146,7 @@ async function refresh() {
     $<HTMLButtonElement>("pause").textContent = plan.active ? "Pause plan" : "Resume plan";
     $<HTMLButtonElement>("pause").disabled = plan.n === 0;
     $<HTMLButtonElement>("pause").dataset.paused = String(plan.active);
-    $("sellrow").hidden = !(v.debt > v.vaultAssets);
+    $("sellrow").hidden = v.debt === 0n;
     if (!$<HTMLInputElement>("target").value) $<HTMLInputElement>("target").value = account;
   } catch (err) {
     log(explain(err), "bad");

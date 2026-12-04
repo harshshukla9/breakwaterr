@@ -2,10 +2,9 @@
 
 Last updated: Dec 4, 2026.
 
-> **Mainnet blocker:** the X Layer vault is a Morpho Vault V2, where `maxWithdraw` always returns 0. `PlanManager` reads
-> that as no cash, so it would skip every buy. This needs a contract change. The planned NVDAx / SPYx basket does not
-> work on Uniswap v3 either; wQQQx is the one xStock that passes every check (Dec 4). See [XLAYER.md](XLAYER.md),
-> and run `npm run check:xlayer`.
+> **Mainnet readiness:** `PlanManager` handles the X Layer Morpho Vault V2's zero withdrawal limits. The planned
+> NVDAx / SPYx basket does not work on Uniswap v3; wQQQx is the one xStock that passes every check (Dec 4).
+> See [XLAYER.md](XLAYER.md), and run `npm run check:xlayer`.
 
 ## Done
 

@@ -256,9 +256,8 @@ contract PlanManager {
 
         uint256 amount = p.amount;
         (uint256 total, uint256 fee) = tickCost(amount);
-        if (vault.maxWithdraw(account) < total) {
-            p.nextTick = _nextAligned(p);
-            emit TickSkipped(account, SKIP_FUNDS, p.nextTick);
+        if (_vaultCash(account) < total) {
+            _skipFunds(account, p);
             return;
         }
 
@@ -273,7 +272,10 @@ contract PlanManager {
             return;
         }
 
-        vault.withdraw(total, address(this), account); // exact amount, just in time (YLD-2)
+        if (!_tryVaultWithdraw(account, total)) {
+            _skipFunds(account, p);
+            return;
+        }
         usdc.safeTransfer(treasury, fee);
         for (uint256 i; i < p.n; ++i) {
             _buyLeg(account, p.tokens[i], legs.amountIn[i], legs.minOut[i]);
@@ -282,6 +284,11 @@ contract PlanManager {
         p.ticks += 1;
         p.nextTick = _nextAligned(p);
         emit TickExecuted(account, p.ticks, total, fee, p.nextTick);
+    }
+
+    function _skipFunds(address account, Plan storage p) internal {
+        p.nextTick = _nextAligned(p);
+        emit TickSkipped(account, SKIP_FUNDS, p.nextTick);
     }
 
     struct Legs {
@@ -467,9 +474,14 @@ contract PlanManager {
         morpho.accrueInterest(mp);
         (uint256 debt,, uint256 value) = _position(account);
         if (debt > 0) {
-            uint256 cash = vault.maxWithdraw(account);
-            if (cash < debt && !sellCollateral) revert InsufficientCash(debt, cash);
-            _delever(account, debt, value, 0);
+            if (sellCollateral) {
+                _delever(account, debt, value, 0);
+            } else {
+                uint256 cash = _vaultCash(account);
+                if (cash < debt) revert InsufficientCash(debt, cash);
+                vault.withdraw(debt, address(this), account);
+                _repayFromVault(account, debt, true);
+            }
         }
         (,, uint128 coll) = morpho.position(marketId, account);
         if (coll > 0) morpho.withdrawCollateral(mp, coll, account, account);
@@ -491,15 +503,16 @@ contract PlanManager {
         uint256 tBps = pct * 100 > TRIM_MARGIN_BPS ? pct * 100 - TRIM_MARGIN_BPS : 0;
         uint256 desired = value * tBps / BPS;
         if (debt <= desired) return (0, 0);
-        uint256 cash = vault.maxWithdraw(account);
-
-        if (pct == 0 && cash >= debt) {
-            _repayFromVault(account, debt, true);
-            return (debt, 0);
-        }
+        uint256 cash = _vaultCash(account);
         uint256 need = debt - desired;
         fromVault = need < cash ? need : cash;
-        if (fromVault > 0) _repayFromVault(account, fromVault, false);
+        if (fromVault > 0) {
+            if (_tryVaultWithdraw(account, fromVault)) {
+                _repayFromVault(account, fromVault, fromVault == debt);
+            } else {
+                fromVault = 0;
+            }
+        }
         uint256 rem = debt - fromVault;
         if (rem <= desired) return (fromVault, 0);
 
@@ -522,7 +535,6 @@ contract PlanManager {
 
     function _repayFromVault(address account, uint256 amount, bool full) internal {
         MarketParams memory mp = _market;
-        vault.withdraw(amount, address(this), account);
         usdc.forceApprove(address(morpho), amount);
         if (full) {
             (, uint128 shares,) = morpho.position(marketId, account);
@@ -531,6 +543,16 @@ contract PlanManager {
             morpho.repay(mp, amount, 0, account, "");
         }
         _sweep(account);
+    }
+
+    function _tryVaultWithdraw(address account, uint256 amount) internal returns (bool) {
+        uint256 g = gasleft();
+        try vault.withdraw(amount, address(this), account) returns (uint256) {
+            return true;
+        } catch {
+            GasGuard.check(g);
+            return false;
+        }
     }
 
     /// @dev External so a failed sale (thin liquidity) can be caught and the vault repayment kept.
@@ -587,11 +609,22 @@ contract PlanManager {
         if (v.collateral > 0 && v.debt > 0) {
             v.liquidationPrice = _ceilDiv(v.debt * 1e36, v.collateral * _market.lltv / 1e18);
         }
-        v.vaultAssets = vault.maxWithdraw(account);
+        v.vaultAssets = _vaultAssets(account);
         v.marketState = guard.marketState();
         v.breakerPaused = guard.paused();
         v.config = configOf[account];
         v.plan = _plans[account];
+    }
+
+    function _vaultAssets(address account) internal view returns (uint256) {
+        uint256 shares = vault.balanceOf(account);
+        return shares == 0 ? 0 : vault.previewRedeem(shares);
+    }
+
+    function _vaultCash(address account) internal view returns (uint256) {
+        uint256 cash = vault.maxWithdraw(account);
+        // Morpho Vault V2 always reports zero, even if its liquidity adapter can fund the withdrawal.
+        return cash == 0 ? _vaultAssets(account) : cash;
     }
 
     /// @notice Debt (rounded up, as Morpho charges a full repay), collateral units, collateral value in USDC.

@@ -61,7 +61,7 @@ export default function ExitPage() {
       <div className="grid g2">
         <div className="card stack">
           <h2>Withdraw cash</h2>
-          <p className="mut">From the vault to your wallet: {usd(v.vaultAssets, meta.usdcDecimals)} available.</p>
+          <p className="mut">Vault balance: {usd(v.vaultAssets, meta.usdcDecimals)}. Withdrawals depend on vault liquidity.</p>
           <div className="row">
             <div className="field">
               <label htmlFor="wd">Amount (USDC)</label>
@@ -103,12 +103,11 @@ export default function ExitPage() {
           One transaction: repay all debt from vault cash, return your collateral, send all vault cash to your wallet and stop the plan. Your
           bought xStocks are already in your wallet.
         </p>
-        {v.debt > 0n && shortCash && (
+        {v.debt > 0n && (
           <label className="check">
             <input type="checkbox" checked={sell} onChange={(e) => setSell(e.target.checked)} />
             <span>
-              Vault cash ({usd(v.vaultAssets, meta.usdcDecimals)}) does not cover the debt ({usd(v.debt, meta.usdcDecimals)}). Sell enough collateral
-              to repay the rest.
+              Sell enough collateral to repay any debt the vault withdrawal cannot cover.
             </span>
           </label>
         )}
