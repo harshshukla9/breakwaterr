@@ -1,10 +1,11 @@
 # Status
 
-Last updated: Dec 2, 2026.
+Last updated: Dec 4, 2026.
 
 > **Mainnet blocker:** the X Layer vault is a Morpho Vault V2, where `maxWithdraw` always returns 0. `PlanManager` reads
 > that as no cash, so it would skip every buy. This needs a contract change. The planned NVDAx / SPYx basket does not
-> work on Uniswap v3 either. See [XLAYER.md](XLAYER.md), and run `npm run check:xlayer`.
+> work on Uniswap v3 either; wQQQx is the one xStock that passes every check (Dec 4). See [XLAYER.md](XLAYER.md),
+> and run `npm run check:xlayer`.
 
 ## Done
 
@@ -32,22 +33,27 @@ Last updated: Dec 2, 2026.
 | Demo | `keeper/scripts/demo.ts`: the PRD video scenes, time-compressed on anvil. The unguarded twin ends liquidatable; the Breakwater account ends healthy. |
 | CI | `.github/workflows/ci.yml`: circuits (with a check that the netlists match the committed build), contracts, fork tests (allowed to fail on an RPC outage), keeper with the anvil e2e, app and DeWEB builds. |
 | Local stack | `script/DeployLocal.s.sol`: mock processor running the real C1 to C4 netlists, mock USDC, xStocks, vault, Morpho, DEX and TapeSend hub. Alice is onboarded with a $50 weekly plan; the twin is a plain Morpho user. Writes `deployments/local.json` for the keeper, app and DeWEB build. |
-| Tests | 58 contract tests, fork suites for the processor and Uniswap, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving with one TapeSend alert, indexer feed, sdk clock vs chain). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
+| Tests | 59 contract tests (one pins `HolidayCalendar` to the NYSE dates), fork suites for the processor and Uniswap, and a keeper end-to-end test on anvil (discover, buy, no double tick, cash out to 35%, fast cadence before CLOSING_SOON, trim to 25% before Thanksgiving with one TapeSend alert, indexer feed, sdk clock vs chain). The demo story is a test (`test_demo_weekendGap`): guarded and unguarded twins at 35%, a Friday trim, then a 45% Monday gap liquidates the twin and not the Breakwater account. GRD-4 is a test: exits succeed with the processor replaced by reverting code. |
 
 ## Verification checklist
 
 - [x] TapeOut `eval` / `step` signatures, input packing (LSB first), netlist format (TAP-02), mint and tape-out
       flow (ERC-1155 NAND/LATCH transistors, `tapeout(nl, nIn, nOut)`). Cost: about 0.036 OKB for all four.
-- [x] Morpho on X Layer: addresses, market IDs, LLTVs (77% and 86%, not 62.5%) and oracles. **The vault does not work
-      with PlanManager**
-- [x] Chainlink feeds on X Layer: 24/5, 24-hour heartbeat, and for the wrapped tokens (wTSLAx, not TSLAx)
-- [x] Router: Uniswap v3 on X Layer. Depth checked Dec 2: wTSLAx works, wNVDAx is too thin, wSPYx has no route
-- [ ] EIP-7702 delegation on chain 196 with OKX Wallet
+- [x] Morpho on X Layer: addresses, market IDs, LLTVs (62.5%, 77% and 86%) and oracles, rechecked Dec 4. All seven
+      USDC / USDT0 vaults on X Layer are Vault V2, so **no vault works with PlanManager** yet
+- [x] Chainlink feeds on X Layer: all ten wrapped xStock feeds are 24/5, 24-hour heartbeat, 8 decimals (Dec 4). Use the
+      wrapped tokens (wTSLAx, not TSLAx)
+- [x] Router: Uniswap v3 on X Layer. Depth checked Dec 4: wQQQx and wTSLAx work, wGOOGLx is too thin, wNVDAx and
+      wSPYx have no route
+- [ ] EIP-7702 delegation on chain 196 with OKX Wallet. The chain side is confirmed (Dec 4): both public RPCs accept
+      type-4 transactions and delegated EOAs exist on chain. Still needs one manual run in OKX Wallet, see
+      [XLAYER.md](XLAYER.md#eip-7702-and-okx-wallet)
 - [x] DeWEB publish flow and fee (0.08 OKB through the Opener, read from the verified contract). Not yet sent
 - [x] TapeSend `send` selector confirmed in the hub implementation. Not yet sent on mainnet
 - [ ] xStocks eligibility: the issuer's country list is applied on Vercel. Still needs legal advice, including on its
       "qualified or professional investors" rule
-- [x] The 2026 and 2027 holidays and early closes in `HolidayCalendar` match the NYSE's published calendar (Dec 2)
+- [x] The 2026 and 2027 holidays and early closes in `HolidayCalendar` match the NYSE's published calendar (rechecked Dec 4,
+      pinned by `test/HolidayCalendar.t.sol`)
 
 ## Decisions and departures from the PRD
 
@@ -84,13 +90,13 @@ Last updated: Dec 2, 2026.
 
 ## Next (needs funds, keys or a decision)
 
-0. **Fix the vault problem and choose the stocks** (contract work, see [XLAYER.md](XLAYER.md)). Steps 2, 4 and 5 depend on it.
+0. **Fix the vault problem and choose the stocks** (contract work, see [XLAYER.md](XLAYER.md)). wQQQx is the best fit today. Steps 2, 4 and 5 depend on it.
 1. **Base Sepolia broadcast:** fund deployer + keeper, `npm run deploy:base-sepolia`, host keeper (Fly/Railway), `npm run build:app:base`, smoke-test MetaMask flow, commit `deployments/base-sepolia.json`.
 2. Mainnet X Layer: tape out C1 to C4, deploy with small caps, fill in the README submission table. Needs the
    deployer key and OKB.
 3. Done: real X Layer addresses, LLTVs and feeds are in `deployments/xlayer.example.json` and [XLAYER.md](XLAYER.md).
 4. X Layer keeper hosting: two instances with separate keys, staggered start, funded OKB, uptime check on `/healthz`.
 5. Publish the DeWEB edition (`node publish.mjs --yes`, about 0.08 OKB) and host the X Layer app.
-6. Get legal advice on xStocks eligibility, test country blocking on the live site, and test OKX Wallet 7702 on chain 196.
+6. Get legal advice on xStocks eligibility, test country blocking on the live site, and run onboarding once in OKX Wallet on chain 196.
 7. Contract decisions: a real cap per account, and the PRD's reward for outside callers who trigger a trim. Neither is built.
 8. Stretch, not started: yield-only mode (separate contract), 10% vault performance fee, USDC paymaster.

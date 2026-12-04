@@ -1,6 +1,6 @@
 # X Layer launch notes
 
-Read from mainnet, Morpho's API and Chainlink's feed directory on Dec 1 to 2, 2026 (UTC). Prices and liquidity change,
+Read from mainnet, Morpho's API and Chainlink's feed directory on Dec 1 to 2, 2026 (UTC), and again on Dec 4. Prices and liquidity change,
 so run this again before deploying. It is read-only and needs no key:
 
 ```sh
@@ -35,19 +35,28 @@ Morpho's code documents this calculation for V2, and it is also valid for standa
 
 ## Which stocks work
 
-| Token | Uniswap v3 price vs oracle | Morpho USDC market | Verdict |
+Checked Dec 4 with `npm run check:xlayer`, one deployment file per market:
+
+| Token | Uniswap v3 price vs oracle | Morpho USDC market (largest) | Verdict |
 | --- | --- | --- | --- |
-| **wTSLAx** | Within 0.1% for $50 and $500, about 0.2% to 0.3% for $5,000 | LLTV 77%, only about **$356** left to borrow | Buys work. Cash out only in very small amounts |
-| **wNVDAx** | +2.17% for $50, **+20% for $500** | LLTV 77%, about $22,800 left to borrow | Buys are skipped |
-| **wSPYx** | No usable route found | LLTV 86%, about $163,800 left to borrow | Cannot be bought through Uniswap v3 |
+| **wQQQx** | 0.06% for $50 and $500, 0.08% for $5,000 | LLTV 86%, about **$102,800** left to borrow | **Passes every check.** Best fit |
+| **wTSLAx** | 0.02% for $50, 0.03% for $500, 0.13% for $5,000 | LLTV 77%, only about **$497** left to borrow | Buys work. Cash out only in very small amounts |
+| **wGOOGLx** | +2.8% for $50, **+8.7% for $500** | LLTV 77%, about $18,900 left to borrow | Buys skipped; a $500 buy trips the Breaker |
+| **wNVDAx** | No route on Dec 4 (Dec 2: +20% for $500) | LLTV 77%, about $25,800 left to borrow | Cannot be bought through Uniswap v3 |
+| **wSPYx** | No route | LLTV 86%, about $218,800 left to borrow | Cannot be bought through Uniswap v3 |
+
+Markets for wQQQx `0x0c852bb6…a9c2` (oracle `0x110e…A61c`), wGOOGLx `0xeb1d5993…5b3d`, wNVDAx `0x0c19a193…5601` and
+wSPYx `0xdfd1a745…ddcc` all use IRM `0x5688…7E24`. The wQQQx feed is `0x70149e006a03dF3739B8C37E4d80145Dea4c09F6`.
+Morpho also lists 62.5% markets (wNVDAx, wCRCLx, wSPCXx), all with little or no liquidity.
 
 - **The planned NVDAx / SPYx basket does not work with the Uniswap v3 adapter.** We only checked Uniswap v3: direct
   USDC pools, and routes through USDT0. Another adapter, such as the OKX DEX aggregator the PRD mentions, might find
   better prices. That would be a new contract.
 - **wNVDAx is a risk to everyone.** A buy limit of 0.5% only skips the buy, but a gap of more than 5% between the DEX
-  and the oracle trips the Breaker, which pauses buys and borrows for **all** accounts. A $500 wNVDAx buy is 20% off.
-  Do not list it with this route.
-- **No single stock does everything.** wTSLAx can be bought, but there is almost nothing to borrow against it.
+  and the oracle trips the Breaker, which pauses buys and borrows for **all** accounts. A $500 wNVDAx buy was 20% off
+  on Dec 2, and wGOOGLx was 8.7% off on Dec 4. Do not list either with this route.
+- **wQQQx is the only stock that does everything** on Dec 4: tight Uniswap prices and a deep 86% market. wTSLAx can be
+  bought, but there is almost nothing to borrow against it.
 
 ### Use the wrapped tokens
 
@@ -70,7 +79,8 @@ NVDAx, and 1 wTSLAx exactly 1 TSLAx. Never pair a wrapped token with a feed for 
 | wNVDAx / USD feed | `0x761FE3B4C1043862bB0c53F5fAAe19F159F6b303` | Chainlink directory, on-chain description |
 | wSPYx / USD feed | `0xFf1Ad069D1500970e5f0e5375b011C24EA819950` | Chainlink directory, on-chain description |
 
-All three feeds have 8 decimals. The directory marks them **24/5** with a **24-hour heartbeat**, so prices can go stale
+All three feeds have 8 decimals. The directory marks them, and every other wrapped xStock feed on X Layer (ten in all,
+rechecked Dec 4), **24/5** with a **24-hour heartbeat**, so prices can go stale
 over a weekend. The guard then refuses new borrows and trims anything above 25% LTV.
 
 `deployments/xlayer.example.json` holds the wTSLAx market, which `check:xlayer` compares with Morpho on-chain.
@@ -87,6 +97,19 @@ The PRD assumes 62.5%. The real markets are 77% (wTSLAx, wNVDAx) and 86% (wSPYx)
 The demo's 45% gap **would not liquidate the unguarded twin** on a 77% market. Either say that the demo uses a simulated
 62.5% market, or use a gap between the two numbers, such as 60% for a 77% market. `contracts/script/DeployLocal.s.sol`
 sets the mock LLTV, so changing the local demo to 77% is a contract-side edit.
+
+## EIP-7702 and OKX Wallet
+
+**The chain supports EIP-7702** (checked Dec 4): `rpc.xlayer.tech` and `xlayerrpc.okx.com` both accept a signed type-4
+transaction (an unfunded key gets "insufficient funds", the same answer as for a type-2 transaction),
+`eth_estimateGas` accepts an `authorizationList`, and type-4 transactions are being mined, with EOAs holding
+`0xef0100…` delegation code.
+
+**What the app does with OKX Wallet:** browser wallets do not sign authorizations for another app's delegate, so the
+one-transaction path to `BreakwaterAccount` runs only with the local dev account (`canSign7702`). With OKX Wallet the
+app asks `wallet_getCapabilities` for atomic batching and sends `wallet_sendCalls` (the wallet's own 7702 account) if
+it is offered, or one call at a time if not. Both paths are untested in OKX Wallet: run onboarding once with a small
+amount on chain 196 and note which path the app picked.
 
 ## Country blocking
 
