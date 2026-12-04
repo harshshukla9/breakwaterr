@@ -12,6 +12,7 @@ import {
   maxUint256,
   numberToHex,
   parseAbi,
+  parseUnits,
   type Address,
   type EIP1193Provider,
   type Hash,
@@ -140,13 +141,13 @@ async function refresh() {
     ];
     $("pos").innerHTML = rows.map(([k, val]) => `<tr><th>${esc(k)}</th><td>${esc(val)}</td></tr>`).join("");
     $<HTMLButtonElement>("withdraw").disabled = v.vaultAssets === 0n;
-    $<HTMLButtonElement>("withdraw").dataset.amount = v.vaultAssets.toString();
+    $<HTMLButtonElement>("withdraw").dataset.balance = v.vaultAssets.toString();
     $<HTMLButtonElement>("repay").disabled = v.debt === 0n || wal === 0n;
     $<HTMLButtonElement>("repay").dataset.amount = (v.debt + v.debt / 1000n + 1n).toString();
     $<HTMLButtonElement>("pause").textContent = plan.active ? "Pause plan" : "Resume plan";
     $<HTMLButtonElement>("pause").disabled = plan.n === 0;
     $<HTMLButtonElement>("pause").dataset.paused = String(plan.active);
-    $("sellrow").hidden = !(v.debt > v.vaultAssets);
+    $("sellrow").hidden = v.debt === 0n;
     if (!$<HTMLInputElement>("target").value) $<HTMLInputElement>("target").value = account;
   } catch (err) {
     log(explain(err), "bad");
@@ -175,7 +176,17 @@ function wire() {
       .then(refresh)
       .catch((e) => log(explain(e), "bad"));
   $("withdraw").onclick = (e) => {
-    const amount = BigInt((e.currentTarget as HTMLElement).dataset.amount ?? "0");
+    const balance = BigInt((e.currentTarget as HTMLElement).dataset.balance ?? "0");
+    const input = $<HTMLInputElement>("withdraw-amount").value.trim();
+    if (input && (!/^(?:\d+|\d*\.\d+)$/.test(input) || (input.split(".")[1]?.length ?? 0) > dec)) {
+      log(`Enter a USDC amount with at most ${dec} decimal places.`, "bad");
+      return;
+    }
+    const amount = input ? parseUnits(input, dec) : balance;
+    if (amount <= 0n || amount > balance) {
+      log("Enter an amount above zero and no more than your vault balance.", "bad");
+      return;
+    }
     void send(`Withdraw ${usd(amount)}`, (w) => w.writeContract({ ...pm, chain: null, functionName: "withdraw", args: [amount] }));
   };
   $("repay").onclick = (e) => {

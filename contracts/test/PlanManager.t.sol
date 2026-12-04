@@ -201,6 +201,31 @@ contract PlanManagerTest is Base {
         assertEq(pm.planOf(alice).nextTick, block.timestamp + 7 days);
     }
 
+    function test_v2_tick_skipsWhenVaultCannotFundWithdrawal() public {
+        onboard(alice, 500e6, Pins.SAFE);
+        _plan(alice, 50e6, false);
+        vault.setLimits(true, 50e6); // cannot fund the tick plus fees
+        uint8 reason = pm.SKIP_FUNDS();
+        vm.expectEmit(true, false, false, true);
+        emit PlanManager.TickSkipped(alice, reason, uint64(block.timestamp + 7 days));
+        pm.executeTick(alice);
+        assertEq(pm.planOf(alice).nextTick, block.timestamp + 7 days);
+        assertEq(pm.planOf(alice).ticks, 0);
+        assertEq(pm.accountView(alice).vaultAssets, 500e6);
+        assertEq(usdc.balanceOf(treasury), 0);
+    }
+
+    function test_v2_tick_withdrawsExactCost() public {
+        onboard(alice, 500e6, Pins.SAFE);
+        _plan(alice, 50e6, false);
+        vault.setLimits(true, type(uint256).max);
+        assertEq(vault.maxWithdraw(alice), 0);
+        pm.executeTick(alice);
+        assertEq(pm.planOf(alice).ticks, 1);
+        assertEq(pm.accountView(alice).vaultAssets, 500e6 - 50.125e6);
+        assertEq(usdc.balanceOf(treasury), 0.125e6);
+    }
+
     function test_revoke_stopsTicks() public {
         onboard(alice, 500e6, Pins.SAFE);
         _plan(alice, 50e6, false);
@@ -309,6 +334,32 @@ contract PlanManagerTest is Base {
         assertEq(nvda.balanceOf(address(pm)), 0);
     }
 
+    function test_v2_trim_usesVaultCashFirst() public {
+        onboard(alice, 300e6, Pins.BALANCED);
+        _cashOut(alice, 10e18, 690e6);
+        vault.setLimits(true, type(uint256).max);
+        vm.warp(ts(2026, 11, 27, 16, 5));
+        setPriceN(200);
+        assertTrue(pm.checkRisk(alice));
+        PlanManager.AccountView memory v = pm.accountView(alice);
+        assertEq(v.debt, 480e6);
+        assertEq(v.collateral, 10e18);
+        assertEq(v.vaultAssets, 88.62e6);
+    }
+
+    function test_v2_trim_sellsCollateralWhenVaultWithdrawalFails() public {
+        onboard(alice, 300e6, Pins.BALANCED);
+        _cashOut(alice, 10e18, 690e6);
+        vault.setLimits(true, 0);
+        vm.warp(ts(2026, 11, 27, 16, 5));
+        setPriceN(200);
+        assertTrue(pm.checkRisk(alice));
+        PlanManager.AccountView memory v = pm.accountView(alice);
+        assertLe(v.ltvPct, 25);
+        assertLt(v.collateral, 10e18);
+        assertGe(v.vaultAssets, 300e6);
+    }
+
     function test_checkRisk_staleOracle_trimsAbove25() public {
         onboard(alice, 0, Pins.BALANCED);
         _cashOut(alice, 10e18, 590e6); // ~30%
@@ -358,6 +409,31 @@ contract PlanManagerTest is Base {
     // Exits (GRD-3, GRD-4)
     // ---------------------------------------------------------------------------------------------
 
+    function test_withdraw_v1SucceedsForLiquidPartOfVaultBalance() public {
+        _withdrawLiquidPortion(false, 200e6);
+    }
+
+    function test_withdraw_v2SucceedsForLiquidPartOfVaultBalance() public {
+        _withdrawLiquidPortion(true, 0);
+    }
+
+    function _withdrawLiquidPortion(bool v2Limits, uint256 reportedLimit) internal {
+        onboard(alice, 500e6, Pins.SAFE);
+        vault.setLimits(v2Limits, 200e6);
+        uint256 balance = pm.accountView(alice).vaultAssets;
+        assertEq(balance, 500e6);
+        assertEq(vault.maxWithdraw(alice), reportedLimit);
+
+        vm.startPrank(alice);
+        vm.expectRevert();
+        pm.withdraw(balance);
+        pm.withdraw(200e6);
+        vm.stopPrank();
+
+        assertEq(usdc.balanceOf(alice), 200e6);
+        assertEq(pm.accountView(alice).vaultAssets, 300e6);
+    }
+
     function test_exits_workWithDeadProcessor() public {
         onboard(alice, 1000e6, Pins.BALANCED);
         _cashOut(alice, 10e18, 300e6);
@@ -404,6 +480,31 @@ contract PlanManagerTest is Base {
         assertEq(v.debt, 0);
         assertEq(v.collateral, 0);
         assertGt(nvda.balanceOf(alice), 6.9e18);
+    }
+
+    function test_v2_closeAll_repaysFromVaultAndRedeemsTheRest() public {
+        onboard(alice, 500e6, Pins.BALANCED);
+        _cashOut(alice, 10e18, 300e6);
+        vault.setLimits(true, type(uint256).max);
+        vm.prank(alice);
+        pm.closeAll(false);
+        assertEq(pm.accountView(alice).debt, 0);
+        assertEq(vault.balanceOf(alice), 0);
+        assertEq(nvda.balanceOf(alice), 10e18);
+        assertEq(usdc.balanceOf(alice), 499.4e6);
+    }
+
+    function test_v2_closeAll_requiresConsentToSellIfVaultWithdrawalFails() public {
+        onboard(alice, 500e6, Pins.BALANCED);
+        _cashOut(alice, 10e18, 300e6);
+        vault.setLimits(true, 0);
+        vm.prank(alice);
+        vm.expectRevert();
+        pm.closeAll(false);
+        PlanManager.AccountView memory v = pm.accountView(alice);
+        assertEq(v.debt, 300.6e6);
+        assertEq(v.collateral, 10e18);
+        assertEq(v.vaultAssets, 500e6);
     }
 
     function test_onlyMorphoCanCallBack() public {

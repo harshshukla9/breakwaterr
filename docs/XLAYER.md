@@ -7,31 +7,29 @@ so run this again before deploying. It is read-only and needs no key:
 npm run check:xlayer
 ```
 
-## Blocker: the vault does not work with PlanManager
+## Morpho vault withdrawals
 
-**Do not deploy the current contracts with the Gauntlet vault.** Morpho's API lists only Vault V2 vaults on X Layer. In
-[Vault V2](https://github.com/morpho-org/vault-v2/blob/main/src/VaultV2.sol), `maxWithdraw` always returns 0 by design.
-Two depositors in the Gauntlet USDC Earn vault confirm it: one had about $80,000 and the other $2,577, and
-`maxWithdraw` returned 0 for both.
+Morpho's API lists only Vault V2 vaults on X Layer. In [Vault V2](https://github.com/morpho-org/vault-v2/blob/main/src/VaultV2.sol),
+`maxWithdraw` and `maxRedeem` return zero by design, even when a withdrawal can succeed.
 
-`PlanManager` uses `vault.maxWithdraw(account)` as the account's cash, in four places:
+`PlanManager` values the account's shares with `previewRedeem(balanceOf(account))`. It still uses nonzero
+`maxWithdraw` limits for scheduled buys and debt repayment on V1 vaults. When the vault reports zero, it uses the share
+value to decide whether to try a withdrawal. Share value is not a liquidity guarantee; the vault itself handles any
+liquidity adapter during `withdraw` or `redeem`.
 
-| Where | What happens with a V2 vault |
-| --- | --- |
-| `executeTick` | Every buy is skipped with `SKIP_FUNDS` |
-| `accountView` | The app shows $0 in the vault |
-| `_delever` (trims) | Vault cash is never used, so trims go straight to selling collateral |
-| `closeAll` | With any debt, it reverts with `InsufficientCash` unless the user agrees to sell collateral |
+- A scheduled buy skips with `SKIP_FUNDS` if the vault can't fund the exact cost.
+- A risk trim tries vault cash first and falls back to selling collateral if the withdrawal fails. It does not search
+  for a smaller withdrawal when the vault reports no usable limit.
+- Manual withdrawals and closing still require vault liquidity. Closing without permission to sell never sells
+  collateral. Closing with permission can sell collateral to repay debt, but still reverts if remaining shares cannot
+  be redeemed.
 
-The local tests miss this because `MockVault.maxWithdraw` returns the real balance.
+The unit tests cover zero-limit and insufficient-liquidity behavior. To check the real Gauntlet USDC Earn vault:
 
-**Suggested fix, not made (contract owner's call):** read the balance as `vault.previewRedeem(vault.balanceOf(account))`.
-Morpho's code documents this calculation for V2, and it is also valid for standard ERC-4626 vaults. Before relying on it:
-
-- It is what the shares are worth, not what can be withdrawn right now. If the vault is short of cash, `withdraw` reverts.
-  Decide what a buy and a trim should do then. A trim should fall back to selling collateral instead of reverting.
-- Make the mock vault return 0 from `maxWithdraw`, and add a fork test against the real vault.
-- `PlanManager` has only 1,963 bytes left before the contract size limit.
+```sh
+cd contracts
+XLAYER_RPC=https://rpc.xlayer.tech forge test --match-contract MorphoVaultV2ForkTest
+```
 
 ## Which stocks work
 
@@ -145,7 +143,7 @@ minimum reverted. It has not been used on mainnet or with a real wallet.
 
 ## Launch order
 
-1. Fix the vault problem and choose the stocks, then test both on a fork.
+1. Run the vault fork test and choose the stocks, then test the stock routes on a fork.
 2. Get `npm run check:xlayer` to 0 failures.
 3. Tape out C1 to C4 and deploy (see the README). Then call `listAsset` for each stock with its feed and heartbeat, and
    `setRoute` in both directions, because trims sell the collateral.
