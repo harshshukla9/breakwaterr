@@ -1,6 +1,13 @@
 # Base Sepolia public demo
 
-Breakwater on Base Sepolia (84532) ships as a **mock-stack MVP**: real C1–C4 netlists on a `MockProcessor`, mock USDC / NVDAx / SPYx, mock Morpho + vault + DEX, and a capped `TestnetFaucet`. Users complete onboard → plan → buy → cash out → trim with MetaMask. This is not real yield or stocks.
+Breakwater on Base Sepolia (84532) ships as a **mock-stack MVP**: real C1–C4 netlists on a `MockProcessor`, mock USDC / NVDAx / SPYx, mock Morpho + vault + DEX, and a capped `TestnetFaucet`. This is not real yield or stocks.
+
+[Live demo](https://breakwater-delta.vercel.app): connect a wallet on Base Sepolia, claim mock tokens, deposit, and save a plan. You'll need Base Sepolia ETH for gas. The public demo does not currently run a keeper or activity indexer, so saved plans do not buy automatically and the Activity feed is not connected.
+
+- [PlanManager](https://sepolia.basescan.org/address/0x3c4E5a5c8870126eD4F9AD43aae8e4353910D420)
+- [GuardRouter](https://sepolia.basescan.org/address/0x4C56EA223b95bd86e44ad52B49aCa59d09629A46)
+- [TestnetFaucet](https://sepolia.basescan.org/address/0xC7E834662553Eda96c58312188fD0C4d7d055542)
+- [All deployment addresses](../deployments/base-sepolia.json)
 
 X Layer TapeOut / DeWEB / TapeSend stay on their own track.
 
@@ -19,7 +26,7 @@ export PRIVATE_KEY=0x...          # deployer
 npm run deploy:base-sepolia
 ```
 
-Writes and enriches [`deployments/base-sepolia.json`](../deployments/base-sepolia.json) (gitignored until you force-add it after a real broadcast). Template: [`deployments/base-sepolia.example.json`](../deployments/base-sepolia.example.json).
+Writes and enriches `deployments/base-sepolia.json`. The checked-in [manifest](../deployments/base-sepolia.json) points to the live demo; a new broadcast replaces it locally. Template: [`deployments/base-sepolia.example.json`](../deployments/base-sepolia.example.json).
 
 Manual forge:
 

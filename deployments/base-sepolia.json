@@ -1,0 +1,40 @@
+{
+  "breakwaterAccount": "0x7197645d7d659a3dAb9ECdBEE3f17e30e1cC97fC",
+  "c1": 1,
+  "c2": 2,
+  "c3": 3,
+  "c4": 4,
+  "calendar": "0x7c76AfC1318438b57F90Cfd8c2f52D88dC1f4DCC",
+  "chainId": 84532,
+  "dewebUrl": "",
+  "explorer": "https://sepolia.basescan.org",
+  "faucet": "0xC7E834662553Eda96c58312188fD0C4d7d055542",
+  "feedN": "0xEacbfF82c6bC5812fF604d574aFAcD19AD0c07cB",
+  "feedS": "0xEAC9087Ae4A5aC823923A3753C9bEabAD3B9b497",
+  "guardRouter": "0x4C56EA223b95bd86e44ad52B49aCa59d09629A46",
+  "indexerUrl": "",
+  "keeperUrl": "",
+  "mode": "mock-stack",
+  "morpho": "0xE7e4b8663db0BB67239B55701868d5340D808bAF",
+  "morphoOracle": "0xb515f64ab1e311AE359EfCA809AbBEEC26e0a0d8",
+  "nvda": "0xe3743EB18AB963335452b860f9A1D2c79027Ec3C",
+  "owner": "0xacD91DB43464394fBcd3e2E9529d44709c1cA07F",
+  "planManager": "0x3c4E5a5c8870126eD4F9AD43aae8e4353910D420",
+  "processor": "0xD7e907dA7984661C93ee42166AAF70Da6a1FBcb9",
+  "rpcUrl": "https://sepolia.base.org",
+  "spy": "0x5af1c8626EF201E253814B4b36AAE8184dA8b9Be",
+  "startBlock": 67240410,
+  "swap": "0xd2C7e6D2A17649A9636F5b6dd2ed000dCbCe0E7f",
+  "usdc": "0x6E18bE235FbF8AbE6cD7603dcbF035E063c79a9F",
+  "vault": "0xC966e45Be4a2fA734817C8867fDd7a41f5Ab61Bb",
+  "assets": [
+    {
+      "address": "0xe3743EB18AB963335452b860f9A1D2c79027Ec3C",
+      "symbol": "NVDAx"
+    },
+    {
+      "address": "0x5af1c8626EF201E253814B4b36AAE8184dA8b9Be",
+      "symbol": "SPYx"
+    }
+  ]
+}
