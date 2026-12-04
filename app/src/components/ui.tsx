@@ -38,18 +38,20 @@ export function MarketPill({ state, paused }: { state?: number; paused?: boolean
 }
 
 export function TxStatus({ tx }: { tx?: TxState }) {
-  if (!tx) return null;
-  const link = tx.hash && explorerTx(tx.hash);
-  const hash = tx.hash && (link ? <a href={link} target="_blank" rel="noreferrer">{short(tx.hash)}</a> : <code>{short(tx.hash)}</code>);
-  const pending = tx.state === "pending";
-  const Icon = pending ? LoaderCircle : tx.state === "done" ? CircleCheck : CircleAlert;
+  const link = tx?.hash && explorerTx(tx.hash);
+  const hash = tx?.hash && (link ? <a href={link} target="_blank" rel="noreferrer">{short(tx.hash)}</a> : <code>{short(tx.hash)}</code>);
+  const pending = tx?.state === "pending";
+  const Icon = pending ? LoaderCircle : tx?.state === "done" ? CircleCheck : CircleAlert;
+  const message = tx ? `${tx.label}${pending ? "…" : tx.state === "done" ? ": done" : ` failed. ${tx.error ?? ""}`}` : "";
   return (
-    <div key={tx.state} className={`notice tx-feedback ${pending ? "" : tx.state === "done" ? "ok" : "bad"}`} role={tx.state === "failed" ? "alert" : "status"}>
-      <Icon size={18} className={pending ? "tx-spinner" : undefined} aria-hidden="true" />
-      <span>
-        {tx.label}{pending ? "…" : tx.state === "done" ? ": done" : ` failed. ${tx.error ?? ""}`} {hash}
-      </span>
-    </div>
+    <>
+      <span className="sr-only" role="status" aria-atomic="true">{tx?.state !== "failed" ? message : ""}</span>
+      <span className="sr-only" role="alert" aria-atomic="true">{tx?.state === "failed" ? message : ""}</span>
+      {tx && <div key={tx.state} className={`notice tx-feedback ${pending ? "" : tx.state === "done" ? "ok" : "bad"}`}>
+        <Icon size={18} className={pending ? "tx-spinner" : undefined} aria-hidden="true" />
+        <span>{message} {hash}</span>
+      </div>}
+    </>
   );
 }
 

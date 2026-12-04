@@ -138,8 +138,10 @@ export function ConnectWalletModal({
             ))}
         </div>
 
-        {w.connecting && <div className="notice tx-feedback" role="status"><LoaderCircle size={18} className="tx-spinner" aria-hidden="true" /><span>Confirm the connection in your wallet…</span></div>}
-        {w.error && <div className="notice bad" role="alert">{w.error}</div>}
+        <span className="sr-only" role="status" aria-atomic="true">{w.connecting ? "Confirm the connection in your wallet…" : ""}</span>
+        <span className="sr-only" role="alert" aria-atomic="true">{w.error ?? ""}</span>
+        {w.connecting && <div className="notice tx-feedback" aria-hidden="true"><LoaderCircle size={18} className="tx-spinner" /><span>Confirm the connection in your wallet…</span></div>}
+        {w.error && <div className="notice bad">{w.error}</div>}
       </div>
     </div>,
     document.body
