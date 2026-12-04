@@ -11,6 +11,7 @@ import {GuardRouter} from "../src/GuardRouter.sol";
 import {PlanManager} from "../src/PlanManager.sol";
 import {BreakwaterAccount} from "../src/BreakwaterAccount.sol";
 import {TestnetFaucet} from "../src/testnet/TestnetFaucet.sol";
+import {TestnetPriceFeed} from "../src/testnet/TestnetPriceFeed.sol";
 import {ITapeoutProcessor} from "../src/interfaces/ITapeout.sol";
 import {IERC4626, IMorpho, ISwapAdapter, IAggregatorV3, MarketParams} from "../src/interfaces/External.sol";
 
@@ -38,8 +39,8 @@ contract DeployBaseSepolia is Script {
         MockERC20 nvda;
         MockERC20 spy;
         MockVault vault;
-        MockFeed feedN;
-        MockFeed feedS;
+        TestnetPriceFeed feedN;
+        TestnetPriceFeed feedS;
         MockMorphoOracle morphoOracle;
         MockMorpho morpho;
         MockSwap swap;
@@ -85,16 +86,14 @@ contract DeployBaseSepolia is Script {
         s.nvda = new MockERC20("Breakwater Test NVDAx", "NVDAx", 18);
         s.spy = new MockERC20("Breakwater Test SPYx", "SPYx", 18);
         s.vault = new MockVault(s.usdc);
-        s.feedN = new MockFeed();
-        s.feedS = new MockFeed();
+        s.feedN = new TestnetPriceFeed(owner, 200e8);
+        s.feedS = new TestnetPriceFeed(owner, 600e8);
         s.morphoOracle = new MockMorphoOracle();
         s.morpho = new MockMorpho();
         s.swap = new MockSwap(s.usdc);
-        s.swap.setFeed(address(s.nvda), s.feedN);
-        s.swap.setFeed(address(s.spy), s.feedS);
-        s.feedN.set(200e8);
+        s.swap.setFeed(address(s.nvda), MockFeed(address(s.feedN)));
+        s.swap.setFeed(address(s.spy), MockFeed(address(s.feedS)));
         s.morphoOracle.set(200e8 * 1e16);
-        s.feedS.set(600e8);
 
         MarketParams memory mp =
             MarketParams(address(s.usdc), address(s.nvda), address(s.morphoOracle), address(0), LLTV);
