@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import { isLocal } from "@/lib/config";
 import { DEV_ACCOUNTS, useWallet } from "@/lib/wallet";
 
@@ -20,11 +20,32 @@ export function ConnectWalletModal({
   onClose: () => void;
 }) {
   const w = useWallet();
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+
+  useEffect(() => { close.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement;
+    dialog.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close.current();
+      if (e.key !== "Tab") return;
+      const controls = dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), a[href]");
+      if (!controls?.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      // A provider may disable the focused button while a request is pending.
+      // Recover from a disabled control or focus falling back to the body.
+      const outsideControls = !Array.from(controls).includes(document.activeElement as HTMLElement);
+      if (outsideControls || (e.shiftKey && document.activeElement === first)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -32,8 +53,9 @@ export function ConnectWalletModal({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -46,6 +68,7 @@ export function ConnectWalletModal({
       }}
     >
       <div
+        ref={dialog}
         className="connect-modal"
         role="dialog"
         aria-modal="true"
@@ -115,6 +138,9 @@ export function ConnectWalletModal({
             ))}
         </div>
 
+        <span className="sr-only" role="status" aria-atomic="true">{w.connecting ? "Confirm the connection in your wallet…" : ""}</span>
+        <span className="sr-only" role="alert" aria-atomic="true">{w.error ?? ""}</span>
+        {w.connecting && <div className="notice tx-feedback" aria-hidden="true"><LoaderCircle size={18} className="tx-spinner" /><span>Confirm the connection in your wallet…</span></div>}
         {w.error && <div className="notice bad">{w.error}</div>}
       </div>
     </div>,

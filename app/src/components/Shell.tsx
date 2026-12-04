@@ -71,7 +71,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             <ConnectChip />
           </div>
         </header>
-        <main className="dashboard-main" id="dashboard-main" tabIndex={-1}>
+        <main key={path} className="dashboard-main" id="dashboard-main" tabIndex={-1}>
           {cfg.planManager ? children : <NotConfigured />}
         </main>
         <p className="app-footer-note">

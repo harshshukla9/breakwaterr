@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CircleCheck, CircleAlert, LoaderCircle } from "lucide-react";
 import { MARKET_STATES, MARKET_STATE_TEXT } from "@sdk/decode.ts";
 import { explorerTx } from "@/lib/config";
 import type { TxState } from "@/lib/tx";
@@ -37,12 +38,21 @@ export function MarketPill({ state, paused }: { state?: number; paused?: boolean
 }
 
 export function TxStatus({ tx }: { tx?: TxState }) {
-  if (!tx) return null;
-  const link = tx.hash && explorerTx(tx.hash);
-  const hash = tx.hash && (link ? <a href={link} target="_blank" rel="noreferrer">{short(tx.hash)}</a> : <code>{short(tx.hash)}</code>);
-  if (tx.state === "pending") return <div className="notice">{tx.label}… {hash}</div>;
-  if (tx.state === "done") return <div className="notice ok">{tx.label}: done {hash}</div>;
-  return <div className="notice bad">{tx.label} failed. {tx.error}</div>;
+  const link = tx?.hash && explorerTx(tx.hash);
+  const hash = tx?.hash && (link ? <a href={link} target="_blank" rel="noreferrer">{short(tx.hash)}</a> : <code>{short(tx.hash)}</code>);
+  const pending = tx?.state === "pending";
+  const Icon = pending ? LoaderCircle : tx?.state === "done" ? CircleCheck : CircleAlert;
+  const message = tx ? `${tx.label}${pending ? "…" : tx.state === "done" ? ": done" : ` failed. ${tx.error ?? ""}`}` : "";
+  return (
+    <>
+      <span className="sr-only" role="status" aria-atomic="true">{tx?.state !== "failed" ? message : ""}</span>
+      <span className="sr-only" role="alert" aria-atomic="true">{tx?.state === "failed" ? message : ""}</span>
+      {tx && <div key={tx.state} className={`notice tx-feedback ${pending ? "" : tx.state === "done" ? "ok" : "bad"}`}>
+        <Icon size={18} className={pending ? "tx-spinner" : undefined} aria-hidden="true" />
+        <span>{message} {hash}</span>
+      </div>}
+    </>
+  );
 }
 
 export function Bar({ value, max, mark }: { value: number; max: number; mark?: number }) {
