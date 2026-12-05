@@ -1,30 +1,27 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
-import { PROFILES } from "@sdk/decode.ts";
-import { priceToUsd } from "@sdk/position.ts";
-import { Activity } from "@/components/Activity";
+import { MARKET_STATE_TEXT, PROFILES } from "@sdk/decode.ts";
+import { CAPS, priceToUsd } from "@sdk/position.ts";
 import { AssetSymbol } from "@/components/AssetSymbol";
 import { Faucet } from "@/components/Faucet";
-import { GuardRules } from "@/components/GuardRules";
-import { MarketInsights } from "@/components/MarketInsights";
-import LandingPage from "@/components/landing/LandingPage";
 import { Onboard } from "@/components/Onboard";
-import { Bar } from "@/components/ui";
-import { isMockStack } from "@/lib/config";
-import { useAccountData, useChainNow, useMarket, useMeta } from "@/lib/data";
+import { Icon } from "@/components/site/bits";
+import Landing from "@/components/site/Landing";
+import { cfg, explorerTx, isMockStack } from "@/lib/config";
+import { type FeedItem, useAccountData, useActivity, useChainNow, useMarket, useMeta } from "@/lib/data";
+import { mountScene } from "@/lib/fx/guardChip";
 import { duration, usd, when } from "@/lib/format";
 import { useSafeUntil } from "@/lib/safe";
 import { useWallet } from "@/lib/wallet";
 
 const CADENCE: Record<number, string> = { 86400: "every day", 604800: "every week", 1209600: "every two weeks" };
+const SESSION = ["Market open", "Outside market hours", "Closing soon", "Market closed"];
+const SESSION_COLOR = ["var(--ok)", "var(--mu)", "var(--wa)", "var(--mu)"];
 
-const PROFILE_BLURB: Record<number, string> = {
-  0: "Buys only — never borrows against your stocks",
-  1: "You can cash out up to 35% LTV on weekdays; weekends trim to 25%",
-  2: "Can borrow to buy more (up to 1.3×) while the market is open",
-};
+const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function Dashboard() {
   const w = useWallet();
@@ -35,7 +32,7 @@ export default function Dashboard() {
   const v = acct.data?.view;
   const safe = useSafeUntil(now, v?.ltvPct, v?.config.profile);
 
-  if (!w.address) return <LandingPage />;
+  if (!w.address) return <Landing />;
   if (error) {
     return (
       <div className="notice bad">
@@ -49,243 +46,435 @@ export default function Dashboard() {
   if (!meta || !acct.data || !v) return <p className="dashboard-muted">Loading your portfolio…</p>;
   if (v.config.expiry === 0n) return <Onboard meta={meta} data={acct.data} now={now} onDone={acct.refresh} />;
 
+  const d = meta.usdcDecimals;
   const holdings = meta.assets.map((a) => {
     const bal = acct.data!.balances[a.address.toLowerCase()] ?? 0n;
     const px = market?.prices[a.address.toLowerCase()] ?? 0;
-    return { ...a, bal, value: Number(formatUnits(bal, a.decimals)) * px };
+    return { ...a, bal, px, value: Number(formatUnits(bal, a.decimals)) * px };
   });
-  const collateralUsd = Number(formatUnits(v.collateralValue, meta.usdcDecimals));
+  const collateralUsd = Number(formatUnits(v.collateralValue, d));
+  const collateralPx = v.collateral > 0n ? collateralUsd / Number(formatUnits(v.collateral, meta.collateralDecimals)) : 0;
+  const vaultUsd = Number(formatUnits(v.vaultAssets, d));
+  const debtUsd = Number(formatUnits(v.debt, d));
   const stocksUsd = holdings.reduce((s, h) => s + h.value, 0) + collateralUsd;
+  const netWorth = vaultUsd + stocksUsd - debtUsd;
   const plan = v.plan;
+  const lltvPct = Number(meta.market.lltv) / 1e16;
+  const caps = CAPS[v.config.profile] ?? CAPS[0];
   const expired = now !== undefined && Number(v.config.expiry) <= now;
   const liqUsd = v.liquidationPrice > 0n ? priceToUsd(v.liquidationPrice, meta.collateralDecimals, meta.usdcDecimals) : 0;
-  const heldSymbols = holdings.filter((h) => h.bal > 0n).map((h) => h.symbol);
   const profileName = PROFILES[v.config.profile] ?? "Custom";
+  const weightOf = (addr: string) => {
+    for (let i = 0; i < plan.n; i++) if (plan.tokens[i].toLowerCase() === addr.toLowerCase()) return plan.weights[i] / 100;
+    return undefined;
+  };
 
+  const rows = holdings
+    .filter((h) => h.bal > 0n)
+    .map((h) => ({ key: h.address as string, symbol: h.symbol, n: Number(formatUnits(h.bal, h.decimals)), px: h.px, value: h.value, split: weightOf(h.address), note: "" }));
+  if (v.collateral > 0n) {
+    rows.push({
+      key: "collateral",
+      symbol: meta.collateral?.symbol ?? "Collateral",
+      n: Number(formatUnits(v.collateral, meta.collateralDecimals)),
+      px: collateralPx,
+      value: collateralUsd,
+      split: undefined,
+      note: "Collateral on Morpho",
+    });
+  }
+
+  const state = market?.state;
   return (
-    <div className="stack">
-      <div className="dashboard-page-heading">
-        <div>
-          <h1>Your portfolio</h1>
-          <p className="dashboard-muted">
-            Idle cash earns yield. Autopilot buys on your schedule. Guards check every move before it runs.
-          </p>
-        </div>
+    <>
+      <div className="bw-dash-head">
+        <h1 className="bw-dash-title">Dashboard</h1>
+        {state !== undefined && (
+          <span className="mono bw-session" title={MARKET_STATE_TEXT[state]}>
+            <span aria-hidden="true" className="bw-chip-dot" style={{ background: market?.paused ? "var(--no)" : SESSION_COLOR[state] }} />
+            <span style={{ color: "var(--tx)" }}>{market?.paused ? "Breaker tripped" : SESSION[state]}</span>
+            {safe?.changeAt && (
+              <span>
+                · {safe.weekendNow ? "weekend caps until" : "next trim window"} {when(safe.changeAt)}
+              </span>
+            )}
+          </span>
+        )}
       </div>
 
-      {isMockStack && <Faucet onDone={acct.refresh} />}
-      {isMockStack && (
-        <div className="notice warn">
-          You&apos;re on the <strong>Base Sepolia demo</strong>. Tokens, vault yield, and prices are simulated so you can try the full
-          flow safely — nothing here is real money or real stocks.
-        </div>
-      )}
-
-      <div className="grid g4">
-        <div className="dashboard-card stat">
-          <div className="k">
-            <AssetSymbol symbol="USDC" size={18} /> in vault
-          </div>
-          <div className="v">{usd(v.vaultAssets, meta.usdcDecimals)}</div>
-          <div className="s">
-            {isMockStack
-              ? "Sitting in the demo vault until your next buy"
-              : "Earning Morpho USDC yield until your next buy"}
-          </div>
-        </div>
-        <div className="dashboard-card stat">
-          <div className="k">xStocks you hold</div>
-          <div className="v">{`$${stocksUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}</div>
-          <div className="s" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-            {heldSymbols.length
-              ? heldSymbols.map((s) => <AssetSymbol key={s} symbol={s} size={18} showUnderlying />)
-              : "No shares yet — create a plan to start buying"}
-          </div>
-        </div>
-        <div className="dashboard-card stat">
-          <div className="k">
-            <AssetSymbol symbol="USDC" size={18} /> borrowed
-          </div>
-          <div className="v">{usd(v.debt, meta.usdcDecimals)}</div>
-          <div className="s">
-            {v.debt > 0n
-              ? `${v.ltvPct}% of collateral value (loan-to-value)`
-              : "None — you can cash out without selling if your profile allows"}
-          </div>
-        </div>
-        <div className="dashboard-card stat">
-          <div className="k">Risk profile</div>
-          <div className="v">{profileName}</div>
-          <div className="s">
-            {expired
-              ? "Keeper access expired — renew limits to keep autopilot running"
-              : `Autopilot allowed until ${when(v.config.expiry)}`}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid g2">
-        <div className="dashboard-card stack">
-          <div className="row between">
-            <div>
-              <h2 style={{ margin: 0 }}>Autopilot plan</h2>
-              <p className="dashboard-muted small" style={{ margin: "4px 0 0" }}>
-                How often Breakwater buys xStocks for you
-              </p>
-            </div>
-            <Link href="/plan/">{plan.n > 0 ? "Edit plan" : "Create a plan"}</Link>
-          </div>
-          {plan.n === 0 ? (
-            <p className="mut">
-              No buy plan yet. Choose up to three xStocks, how much USDC per buy, and a cadence (daily or weekly). The keeper
-              pulls from your vault cash and only buys when the circuits approve.
-            </p>
-          ) : (
-            <>
-              <p>
-                Buys <strong>{usd(plan.amount, meta.usdcDecimals)}</strong>{" "}
-                {CADENCE[plan.period] ?? `every ${plan.period / 86400} days`} into
-              </p>
-              <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
-                {Array.from({ length: plan.n }, (_, i) => {
-                  const a = meta.assets.find((x) => x.address.toLowerCase() === plan.tokens[i].toLowerCase());
-                  const sym = a?.symbol ?? plan.tokens[i].slice(0, 8);
-                  return (
-                    <span key={sym} className="row" style={{ gap: 6 }}>
-                      <AssetSymbol symbol={sym} size={20} showUnderlying />
-                      <span className="mut small">({plan.weights[i] / 100}%)</span>
-                    </span>
-                  );
-                })}
-                {plan.hoursOnly ? <span className="mut small">Market hours only</span> : null}
+      <div className="bw-dash">
+        <div className="bw-dash-main">
+          <section id="networth" className="glass bw-card bw-card-lg">
+            <h2 className="bw-label">Net worth</h2>
+            <div className="mono bw-big">{money(netWorth)}</div>
+            <div className="bw-split3">
+              <div>
+                <div className="mono bw-figure">{money(vaultUsd)}</div>
+                <div className="bw-sub">{isMockStack ? "Vault cash (demo vault)" : "Vault cash, earning yield"}</div>
               </div>
-              <p className="mut">
-                {!plan.active
-                  ? "Plan is paused — resume it when you want buys to continue."
-                  : now !== undefined && Number(plan.nextTick) <= now
-                    ? "A buy is due now. The keeper usually runs it within about a minute."
-                    : `Next buy ${when(plan.nextTick)}${now ? ` (in ${duration(Number(plan.nextTick) - now)})` : ""}.`}{" "}
-                Completed {plan.ticks.toString()} {plan.ticks === 1n ? "buy" : "buys"} so far.
-              </p>
-              {v.vaultAssets < plan.amount && (
-                <div className="notice warn">
-                  Vault cash is below one buy amount. Deposit more USDC or the next scheduled buy will be skipped.
+              <div>
+                <div className="mono bw-figure">
+                  <span className="bw-op">+ </span>
+                  {money(stocksUsd)}
                 </div>
+                <div className="bw-sub">Stocks</div>
+              </div>
+              <div>
+                <div className="mono bw-figure">
+                  <span className="bw-op">− </span>
+                  {money(debtUsd)}
+                </div>
+                <div className="bw-sub">Loan</div>
+              </div>
+            </div>
+            <div className="bw-actions">
+              <Link href="/exit/" className="bw-btn bw-btn-ghost">
+                Withdraw
+              </Link>
+              <Link href="/portfolio/" className="bw-btn bw-btn-ghost">
+                Portfolio
+              </Link>
+            </div>
+          </section>
+
+          <section id="loan" className="glass bw-card bw-card-lg">
+            <div className="bw-row-between">
+              <h2 className="bw-label">Loan health</h2>
+              <span className="mono bw-ltv">
+                {v.ltvPct}% <span className="bw-sub">LTV</span>
+              </span>
+            </div>
+            <LoanBar ltv={v.ltvPct} weekday={caps.weekday} weekend={caps.weekend} lltv={lltvPct} />
+            <div className="bw-legend-row">
+              {caps.weekend > 0 && (
+                <span>
+                  <i style={{ background: "var(--wa)" }} />
+                  {caps.weekend}% weekend target
+                </span>
               )}
-            </>
-          )}
-          {holdings.some((h) => h.bal > 0n) && (
-            <>
-              <p className="small mut" style={{ marginBottom: 0 }}>
-                Current holdings
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Asset</th>
-                    <th className="num">Shares</th>
-                    <th className="num">Est. value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {holdings
-                    .filter((h) => h.bal > 0n)
-                    .map((h) => (
-                      <tr key={h.address}>
-                        <td>
-                          <AssetSymbol symbol={h.symbol} showUnderlying />
-                        </td>
-                        <td className="num">
-                          {Number(formatUnits(h.bal, h.decimals)).toLocaleString("en-US", { maximumFractionDigits: 4 })}
-                        </td>
-                        <td className="num">${h.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
-                      </tr>
-                    ))}
-                  {v.collateral > 0n && (
-                    <tr>
-                      <td>
-                        <AssetSymbol symbol={meta.collateral?.symbol ?? "Collateral"} showUnderlying />
-                        <span className="small mut" style={{ marginLeft: 8 }}>
-                          supplied to Morpho
-                        </span>
-                      </td>
-                      <td className="num">
-                        {Number(formatUnits(v.collateral, meta.collateralDecimals)).toLocaleString("en-US", {
-                          maximumFractionDigits: 4,
-                        })}
-                      </td>
-                      <td className="num">${collateralUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </>
-          )}
+              {caps.weekday > 0 && (
+                <span>
+                  <i style={{ background: "var(--tx)" }} />
+                  {caps.weekday}% weekday cap
+                </span>
+              )}
+              <span>
+                <i style={{ background: "var(--no)" }} />
+                {+lltvPct.toFixed(1)}% liquidation{isMockStack ? ", simulated" : ""}
+              </span>
+            </div>
+            <p className="bw-p">
+              {v.debt === 0n ? (
+                v.config.profile === 0 ? (
+                  <>No loan. Your {profileName} profile buys only and never borrows.</>
+                ) : (
+                  <>No open loan. Cash out borrows USDC against your stocks, so you don&apos;t have to sell.</>
+                )
+              ) : (
+                <>
+                  {safe?.changeAt && !safe.weekendNow && <>Within limits until {when(safe.changeAt)}{now ? ` (in ${duration(safe.changeAt - now)})` : ""}. </>}
+                  {safe?.changeAt && safe.weekendNow && <>Weekend caps apply until {when(safe.changeAt)}. </>}
+                  <span className="bw-mu">
+                    {usd(v.debt, d)} borrowed against {money(collateralUsd)} of stock.
+                    {liqUsd > 0 && ` Liquidation near ${money(liqUsd)} per ${meta.collateral?.symbol ?? "share"}.`}
+                  </span>
+                </>
+              )}
+            </p>
+            {safe?.text && v.debt > 0n && <p className="bw-fine">{safe.text}</p>}
+            <div className="bw-actions">
+              {v.debt > 0n && (
+                <Link href="/exit/" className="bw-btn bw-btn-solid">
+                  Repay
+                </Link>
+              )}
+              {v.config.profile !== 0 && (
+                <Link href="/borrow/" className="bw-btn bw-btn-ghost">
+                  Cash out
+                </Link>
+              )}
+            </div>
+          </section>
+
+          <section className="bw-card bw-card-lg bw-solid">
+            <h2 className="bw-label">Positions</h2>
+            {rows.length === 0 ? (
+              <p className="bw-p bw-mu">No stocks yet. Your first autopilot buy will show up here.</p>
+            ) : (
+              <>
+                <div className="phead mono bw-ptable">
+                  <span>Asset</span>
+                  <span className="r">Amount</span>
+                  <span className="r">Price</span>
+                  <span className="r">Value</span>
+                  <span className="r">Plan</span>
+                </div>
+                {rows.map((r) => (
+                  <div key={r.key} className="prow mono bw-ptable bw-prow">
+                    <span className="bw-asset">
+                      <AssetSymbol symbol={r.symbol} size={20} />
+                      {r.note && <span className="bw-sub">{r.note}</span>}
+                    </span>
+                    <span className="r">{r.n.toLocaleString("en-US", { maximumFractionDigits: 4 })}</span>
+                    <span className="r bw-mu">× {r.px ? money(r.px) : "–"}</span>
+                    <span className="r">{money(r.value)}</span>
+                    <span className="r bw-mu">{r.split !== undefined ? `${r.split}%` : "–"}</span>
+                  </div>
+                ))}
+                <div className="mono bw-row-between bw-total">
+                  <span className="bw-mu">Total</span>
+                  <span>{money(stocksUsd)}</span>
+                </div>
+              </>
+            )}
+          </section>
         </div>
 
-        <div className="dashboard-card stack">
-          <div className="row between">
-            <div>
-              <h2 style={{ margin: 0 }}>Borrowing &amp; guard</h2>
-              <p className="dashboard-muted small" style={{ margin: "4px 0 0" }}>
-                Cash out against stocks without selling — circuits cap risk
-              </p>
-            </div>
-            <Link href="/borrow/">Cash out</Link>
-          </div>
-          <p className="small mut" style={{ marginTop: 0 }}>
-            <strong>{profileName}:</strong> {PROFILE_BLURB[v.config.profile] ?? "Custom risk limits apply."}
-          </p>
-          {v.debt === 0n ? (
-            <p className="mut">
-              {v.config.profile === 0
-                ? "You haven’t borrowed anything. Safe mode never opens a loan — switch profile if you want to cash out later."
-                : "No open loan. When you need liquidity, Cash out borrows USDC against your xStocks so you don’t have to sell."}
-            </p>
-          ) : (
-            <>
-              <div className="row between">
-                <span>
-                  Loan-to-value <strong>{v.ltvPct}%</strong>
+        <div className="bw-dash-side">
+          <section id="autopilot" className="bw-card bw-solid">
+            <div className="bw-row-between">
+              <h2 className="bw-label">Autopilot</h2>
+              {plan.n > 0 && (
+                <span className="mono bw-status" style={{ color: plan.active && !expired ? "var(--ok)" : "var(--wa)" }}>
+                  <Icon name={plan.active && !expired ? "play" : "pause"} size={12} />
+                  {expired ? "Expired" : plan.active ? "Running" : "Paused"}
                 </span>
-                <span className="mut small">Liquidation starts at {(Number(meta.market.lltv) / 1e16).toFixed(1)}%</span>
-              </div>
-              <Bar value={v.ltvPct} max={Number(meta.market.lltv) / 1e16} mark={safe?.weekendNow ? 25 : 35} />
-              <p>
-                {safe?.changeAt && !safe.weekendNow && (
+              )}
+            </div>
+            {plan.n === 0 ? (
+              <p className="bw-p bw-mu">
+                No plan yet. Pick up to three xStocks, an amount and a schedule. Each buy waits for TradeGuard to approve it.
+              </p>
+            ) : (
+              <>
+                <div className="mono bw-plan-amt">
+                  {usd(plan.amount, d).replace(/\.00$/, "")}{" "}
+                  <span className="bw-sub">{CADENCE[plan.period] ?? `every ${plan.period / 86400} days`}</span>
+                </div>
+                <div className="bw-weights" aria-hidden="true">
+                  {Array.from({ length: plan.n }, (_, i) => (
+                    <div key={i} style={{ flex: plan.weights[i], opacity: 1 - i * 0.28 }} />
+                  ))}
+                </div>
+                <div className="mono bw-weight-labels">
+                  {Array.from({ length: plan.n }, (_, i) => {
+                    const a = meta.assets.find((x) => x.address.toLowerCase() === plan.tokens[i].toLowerCase());
+                    return (
+                      <span key={i}>
+                        {a?.symbol ?? plan.tokens[i].slice(0, 8)} {plan.weights[i] / 100}%
+                      </span>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            <dl className="bw-dl">
+              {plan.n > 0 && (
+                <>
+                  <dt>Next buy</dt>
+                  <dd className="mono">
+                    {!plan.active ? "Paused" : now !== undefined && Number(plan.nextTick) <= now ? "Due now" : when(plan.nextTick)}
+                  </dd>
+                  <dt>Buys so far</dt>
+                  <dd className="mono">{plan.ticks.toString()}</dd>
+                </>
+              )}
+              <dt>Limit</dt>
+              <dd className="mono">{usd(v.config.maxPerTick, d).replace(/\.00$/, "")} per buy</dd>
+              <dt>Profile</dt>
+              <dd className="mono">{profileName}</dd>
+              <dt>{expired ? "Expired" : "Expires"}</dt>
+              <dd className="mono" style={expired ? { color: "var(--wa)" } : undefined}>
+                {when(v.config.expiry).split(",")[0]}
+              </dd>
+              <dt>Fee</dt>
+              <dd className="mono">0.25% per buy</dd>
+            </dl>
+            {plan.n > 0 && v.vaultAssets < plan.amount && (
+              <p className="bw-inline-warn">
+                <Icon name="trim" color="var(--wa)" />
+                Vault cash is below one buy. The next buy will be skipped.
+              </p>
+            )}
+            <div className="bw-actions">
+              <Link href="/plan/" className="bw-btn bw-btn-ghost bw-grow-btn">
+                {plan.n > 0 ? "Edit or pause plan" : "Create a plan"}
+              </Link>
+            </div>
+          </section>
+
+          <GuardCard paused={!!market?.paused} state={state} ltv={v.ltvPct} weekday={caps.weekday} weekend={caps.weekend} weekendNow={!!safe?.weekendNow} />
+
+          <section className="bw-card bw-solid">
+            <h2 className="bw-label">Activity</h2>
+            <ActivityList address={w.address} />
+          </section>
+
+          {isMockStack && <Faucet onDone={acct.refresh} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Scale runs 0–70%, or to just past the liquidation line when that is higher. */
+function LoanBar({ ltv, weekday, weekend, lltv }: { ltv: number; weekday: number; weekend: number; lltv: number }) {
+  const max = Math.max(70, Math.ceil((lltv + 5) / 10) * 10);
+  const at = (p: number) => `${Math.min(100, (p / max) * 100)}%`;
+  const color = ltv > lltv * 0.9 ? "var(--no)" : weekday && ltv > weekday ? "var(--wa)" : "var(--ac)";
+  const marks = [
+    weekend ? { p: weekend, c: "var(--wa)" } : undefined,
+    weekday ? { p: weekday, c: "var(--tx)" } : undefined,
+    { p: lltv, c: "var(--no)" },
+  ].filter(Boolean) as { p: number; c: string }[];
+  return (
+    <>
+      <div
+        className="bw-loanbar"
+        role="meter"
+        aria-label="Loan to value"
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={ltv}
+        aria-valuetext={`${ltv}% LTV, liquidation at ${+lltv.toFixed(1)}%`}
+      >
+        <div style={{ width: at(ltv), background: color }} />
+        {marks.map((m) => (
+          <i key={m.p} aria-hidden="true" style={{ left: at(m.p), background: m.c }} />
+        ))}
+      </div>
+      <div className="mono bw-loanbar-scale" aria-hidden="true">
+        {marks.map((m) => (
+          <span key={m.p} style={{ left: at(m.p) }}>
+            {+m.p.toFixed(1)}%
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+type Tone = "k" | "w" | "n";
+
+function GuardCard({
+  paused,
+  state,
+  ltv,
+  weekday,
+  weekend,
+  weekendNow,
+}: {
+  paused: boolean;
+  state?: number;
+  ltv: number;
+  weekday: number;
+  weekend: number;
+  weekendNow: boolean;
+}) {
+  // What each circuit would say right now, from on-chain state. The chip mirrors these.
+  const cap = weekendNow ? weekend : weekday;
+  const c3: [Tone, string] = cap === 0 ? ["k", "No borrowing"] : ltv > cap ? ["w", "Trim due"] : ["k", `Under ${cap}% cap`];
+  const c2: [Tone, string] =
+    state === 0 ? ["k", "Open"] : state === 2 ? ["w", "Closing soon"] : state === 3 ? ["k", "Closed"] : ["k", "After hours"];
+  const g: { id: string; name: string; t: Tone; s: string }[] = [
+    { id: "C1", name: "TradeGuard", t: paused ? "n" : "k", s: paused ? "Buys paused" : "Buys allowed" },
+    { id: "C2", name: "SessionClock", t: c2[0], s: c2[1] },
+    { id: "C3", name: "LeverageGuard", t: c3[0], s: c3[1] },
+    { id: "C4", name: "Breaker", t: paused ? "n" : "k", s: paused ? "Tripped" : "Clear" },
+  ];
+  const states = g.map((x) => x.t);
+  const key = states.join("");
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!cv.current) return;
+    const s = mountScene(cv.current, "chip", key.split(""));
+    return () => s.stop();
+  }, [key]);
+  const worst = states.includes("n") ? "n" : states.includes("w") ? "w" : "k";
+  const TONE = { k: ["ok", "var(--ok)"], w: ["trim", "var(--wa)"], n: ["no", "var(--no)"] } as const;
+  return (
+    <section id="guard" className="bw-card bw-solid">
+      <div className="bw-row-between">
+        <h2 className="bw-label">Guards</h2>
+        <span className="mono bw-status-text" style={{ color: TONE[worst][1] }}>
+          <Icon name={TONE[worst][0]} size={12} />
+          {worst === "k" ? "All clear" : worst === "w" ? "Attention" : "Paused"}
+        </span>
+      </div>
+      <canvas
+        ref={cv}
+        className="bw-chip-canvas bw-chip-sm"
+        role="img"
+        aria-label="A chip with four circuits, C1 to C4. Each lights up with its current decision."
+      />
+      {g.map((x) => (
+        <div key={x.id} className="bw-guard-row">
+          <Icon name={TONE[x.t][0]} color={TONE[x.t][1]} />
+          <span>
+            <span className="mono bw-mu">{x.id}</span> {x.name}
+          </span>
+          <span className="mono bw-guard-s">{x.s}</span>
+        </div>
+      ))}
+      <p className="bw-fine">
+        Withdraw, repay and close skip the guard. <Link href="/about/">How the guards decide</Link>
+      </p>
+    </section>
+  );
+}
+
+function feedIcon(it: FeedItem): ["ok" | "no" | "trim" | "in" | "out" | "dot", string] {
+  const t = it.text.toLowerCase();
+  if (it.event === "GuardUnavailable" || it.event === "LegFailed" || it.event === "TrimIncomplete" || it.event === "BreakerTripped" || t.includes("denied"))
+    return ["no", "var(--no)"];
+  if (it.event === "Trimmed" || t.includes("force_delever") || it.event === "TickSkipped") return ["trim", "var(--wa)"];
+  if (it.event === "Deposited" || it.event === "Bought" || it.event === "CashedOut") return ["in", "var(--ac)"];
+  if (it.event === "Withdrawn" || it.event === "Repaid" || it.event === "Closed") return ["out", "var(--ac)"];
+  if (it.event === "Decision") return ["ok", "var(--ok)"];
+  return ["dot", "var(--mu)"];
+}
+
+function ActivityList({ address }: { address?: `0x${string}` }) {
+  const { data, error } = useActivity(address);
+  const [all, setAll] = useState(false);
+  if (!cfg.indexerUrl) return <p className="bw-p bw-mu">Activity history isn&apos;t connected for this deployment yet.</p>;
+  if (error && !data) return <p className="bw-p bw-mu">Couldn&apos;t load activity right now.</p>;
+  if (!data) return <p className="bw-p bw-mu">Loading recent activity…</p>;
+  if (data.items.length === 0)
+    return <p className="bw-p bw-mu">No activity yet. Each buy, cash out and guard decision will show up here.</p>;
+  return (
+    <ul className="bw-feed">
+      {data.items.slice(0, all ? 100 : 8).map((it) => {
+        const [icon, color] = feedIcon(it);
+        const link = explorerTx(it.tx);
+        const guard = it.event === "Decision" || it.event === "GuardUnavailable";
+        return (
+          <li key={it.id}>
+            <Icon name={icon} color={color} />
+            <div>
+              <div className={guard ? "bw-mu" : undefined}>{it.text}</div>
+              <div className="mono bw-feed-t">
+                {when(it.time)}
+                {link && (
                   <>
-                    <strong>Within Safe limits until {when(safe.changeAt)}</strong>
-                    {now ? ` (in ${duration(safe.changeAt - now)}). ` : ". "}
+                    {" · "}
+                    <a href={link} target="_blank" rel="noreferrer">
+                      tx
+                    </a>
                   </>
                 )}
-                {safe?.weekendNow && safe.changeAt && (
-                  <strong>Weekend risk caps are on until {when(safe.changeAt)}. </strong>
-                )}
-                <span className="mut">{safe?.text}</span>
-              </p>
-              <p className="small mut">
-                Estimated liquidation around{" "}
-                {liqUsd.toLocaleString("en-US", { style: "currency", currency: "USD" })} per{" "}
-                {meta.collateral?.symbol ?? "share"} — if price falls that far, Morpho can seize collateral.
-              </p>
-            </>
-          )}
-          <details>
-            <summary className="small">How the guard decides (plain English)</summary>
-            <GuardRules meta={meta} compact />
-          </details>
-        </div>
-      </div>
-
-      <MarketInsights assets={meta.assets} />
-
-      <div className="dashboard-card">
-        <h2 style={{ marginBottom: 4 }}>Activity</h2>
-        <p className="dashboard-muted small" style={{ marginTop: 0, marginBottom: 12 }}>
-          Buys, trims, and every guard decision — so you can see why something ran or was blocked.
-        </p>
-        <Activity address={w.address} />
-      </div>
-    </div>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+      {data.items.length > 8 && (
+        <li className="bw-feed-more">
+          <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setAll((a) => !a)}>
+            {all ? "Show less" : `Show all ${data.items.length}`}
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }
