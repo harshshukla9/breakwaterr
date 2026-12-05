@@ -208,8 +208,11 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-main { width: 100%; max-width: var(--bw-page-width); margin: 0 auto; padding: 32px var(--bw-page-gutter) 64px; flex: 1; }
 .bw-app-foot { max-width: var(--bw-page-width); width: 100%; margin: 0 auto; padding: 20px var(--bw-page-gutter) 32px; font-size: 12px; line-height: 1.6; color: var(--mu); border-top: 1px solid var(--hl); }
 @media (max-width: 720px) {
-  .bw-pillnav.appnav { margin: 0; border-radius: 999px; }
-  .bw-pillnav.appnav a { flex: 1; text-align: center; }
+  /* A filtered ancestor traps fixed descendants. Keep the mobile app header
+     solid so its navigation stays at the viewport bottom, not over controls. */
+  .bw-app .bw-header { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .bw-pillnav.appnav { margin: 0; border-radius: 999px; gap: 0; justify-self: stretch; }
+  .bw-pillnav.appnav a { flex: 1; padding: 10px 4px !important; text-align: center; }
   .bw-app-foot { padding-bottom: 100px; }
   .bw-main { padding: 24px var(--bw-page-gutter) 110px; }
 }
