@@ -346,7 +346,7 @@ export default function Landing() {
               </div>
               <p className="mono bw-week-note">Sample week · {wkStatic ? "swipe" : "scroll"} to move through it</p>
             </div>
-            <div className="wk-track bw-week-track">
+            <div className="wk-track bw-week-track" role="region" aria-label="Sample week cards" tabIndex={wkStatic ? 0 : undefined}>
               {WEEK.map((c, i) => (
                 <article key={c.title} ref={(el) => void (wkCards.current[i] = el)} className="wk-card glass bw-week-card">
                   <div className="mono bw-week-meta">
