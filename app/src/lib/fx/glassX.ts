@@ -69,7 +69,10 @@ function bwCore(cv, host, onP) {
   function prog() {
     if (!host || reduce) return 0;
     var r = host.getBoundingClientRect(), pin = cv.parentElement ? cv.parentElement.clientHeight : r.height;
-    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - pin)));
+    // A normal-flow hero has no pinned travel; animate over its own height
+    // instead of jumping straight to maximum zoom after one pixel of scroll.
+    var travel = r.height > pin + 1 ? r.height - pin : r.height;
+    return Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
   }
   function draw(now) {
     var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;

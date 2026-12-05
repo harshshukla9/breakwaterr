@@ -76,8 +76,6 @@ export default function Landing() {
 
   const hero = useRef<HTMLElement>(null);
   const core = useRef<HTMLCanvasElement>(null);
-  const heroText = useRef<HTMLDivElement>(null);
-  const heroFx = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLCanvasElement>(null);
   const week = useRef<HTMLElement>(null);
   const wkPin = useRef<HTMLDivElement>(null);
@@ -93,19 +91,12 @@ export default function Landing() {
     return () => clearTimeout(t);
   }, []);
 
-  // Glass X hero: the camera zooms in as the pinned section scrolls; text and chips fade over the first 30%.
+  // Animate only the decoration. Copy and actions stay in the document flow
+  // and remain readable/reachable throughout scrolling and keyboard focus.
   useEffect(() => {
     const cv = core.current;
     if (!cv) return;
-    const fx = mountGlassX(cv, hero.current, (p: number) => {
-      const o = Math.max(0, 1 - p / 0.3);
-      if (heroText.current) {
-        heroText.current.style.opacity = o.toFixed(3);
-        heroText.current.style.transform = `translateY(${(-p * 160).toFixed(1)}px)`;
-      }
-      if (heroFx.current) heroFx.current.style.opacity = Math.max(0, 1 - p / 0.2).toFixed(3);
-      cv.style.opacity = (1 - Math.max(0, (p - 0.8) / 0.2) * 0.65).toFixed(3);
-    });
+    const fx = mountGlassX(cv, hero.current);
     return () => fx.stop();
   }, []);
 
@@ -250,25 +241,25 @@ export default function Landing() {
       <Ticker />
 
       <main id="top" tabIndex={-1}>
-        <section id="hero" ref={hero} className="hz bw-hero">
-          <div className="hz-pin bw-hero-pin">
+        <section id="hero" ref={hero} className="bw-hero">
+          <div className="bw-hero-pin">
             <canvas
               ref={core}
               className="bw-hero-canvas"
               role="img"
               aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
             />
-            <div ref={heroFx} className="bw-hero-fx">
-              <div className="glass mono hide-sm bw-float" style={{ top: 150, left: "max(24px, calc(50% - 500px))" }}>
+            <div className="bw-hero-status">
+              <div className="glass mono bw-float">
                 <Icon name="clock" color="var(--wa)" />
                 <span>Fri 19:00 UTC · closing soon</span>
               </div>
-              <div className="glass mono hide-sm bw-float" style={{ top: 340, right: "max(24px, calc(50% - 500px))" }}>
+              <div className="glass mono bw-float">
                 <Icon name="ok" color="var(--ok)" />
                 <span>LeverageGuard · trim to 25% · done</span>
               </div>
             </div>
-            <div ref={heroText} className="bw-hero-text">
+            <div className="bw-hero-text">
               <div className="bw-hero-copy">
                 <a href="#fees" aria-label="Scroll to the details" className="bw-cue">
                   {[0, 0.2, 0.4].map((d) => (
