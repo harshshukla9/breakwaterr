@@ -1,7 +1,7 @@
 # Breakwater
 
 A one-click autopilot for tokenized US stocks (xStocks) on X Layer. Each buy, borrow and deleverage is
-approved by TapeOut guard circuits whose rules are hardwired in gates, so no backend can change them.
+approved by TapeOut guard circuits whose rules are hardwired in gates, so no backend can change them...
 
 - **Autopilot:** set a USDC amount, a basket of up to 3 xStocks and a cadence once. Keepers run the buys,
   and anyone can call them.
