@@ -144,7 +144,10 @@ export default function Landing() {
   useEffect(() => {
     let raf = 0;
     const run = () => {
-      const st = reducedMotion() || window.innerWidth < 720 || window.innerHeight < 560;
+      const clearance = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bw-header-clearance")) || 0;
+      // The walkthrough needs room below the sticky navbar; otherwise use the
+      // same swipeable cards as mobile instead of clipping its title or cards.
+      const st = reducedMotion() || window.innerWidth < 720 || window.innerHeight - clearance < 640;
       setWkStatic(st);
       const sec = week.current;
       if (!sec || st) {
@@ -153,7 +156,7 @@ export default function Landing() {
       }
       const b = sec.getBoundingClientRect();
       const pin = wkPin.current?.offsetHeight ?? 820;
-      const p = Math.min(1, Math.max(0, -b.top / Math.max(1, b.height - pin)));
+      const p = Math.min(1, Math.max(0, (clearance - b.top) / Math.max(1, b.height - pin)));
       const n = WEEK.length;
       wkCards.current.forEach((el, i) => {
         if (!el) return;

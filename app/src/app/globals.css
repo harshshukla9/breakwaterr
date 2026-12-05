@@ -3,7 +3,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-:root { --bw-page-width: 1200px; --bw-page-gutter: 24px; }
+:root { --bw-page-width: 1200px; --bw-page-gutter: 24px; --bw-header-clearance: 84px; }
 body { margin: 0; min-height: 100vh; overflow-x: hidden; }
 h1, h2, h3, p { margin: 0; }
 img, svg, canvas { max-width: 100%; }
@@ -108,7 +108,7 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-step p { font-size: 15px; line-height: 1.55; color: var(--mu); }
 
 .bw-week { position: relative; height: 2600px; margin-top: 64px; }
-.bw-week-pin { position: sticky; top: 0; height: min(820px, 100svh); min-height: 600px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.bw-week-pin { position: sticky; top: var(--bw-header-clearance); height: min(820px, calc(100svh - var(--bw-header-clearance))); overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
 .bw-week-head { position: relative; text-align: center; padding: 0 24px; }
 .bw-week-title { margin: 0; font-size: clamp(40px, min(7vw, 11svh), 108px); font-weight: 400; letter-spacing: -.045em; line-height: .95; color: var(--ac); }
 .bw-week-outline { color: transparent; -webkit-text-stroke: 1px var(--hl2); }
@@ -173,6 +173,7 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 /* Keep links truly centered, independent of brand/action widths. On narrower
    screens give them their own row rather than squeezing either side. */
 @media (min-width: 721px) and (max-width: 1180px) {
+  :root { --bw-header-clearance: 132px; }
   section[id] { scroll-margin-top: 132px; }
   .bw-header-in { grid-template-columns: minmax(0, 1fr) auto; }
   .bw-header-in > .bw-pillnav { grid-column: 1 / -1; grid-row: 2; }
