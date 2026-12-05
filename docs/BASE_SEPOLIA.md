@@ -2,7 +2,7 @@
 
 Breakwater on Base Sepolia (84532) ships as a **mock-stack MVP**: real C1–C4 netlists on a `MockProcessor`, mock USDC / NVDAx / SPYx, mock Morpho + vault + DEX, and a capped `TestnetFaucet`. This is not real yield or stocks.
 
-[Live demo](https://breakwater-delta.vercel.app): connect a wallet on Base Sepolia, claim mock tokens, deposit, and save a plan. You'll need Base Sepolia ETH for gas. The public demo does not currently run a keeper or activity indexer, so saved plans do not buy automatically and the Activity feed is not connected.
+[Live demo](https://breakwater-delta.vercel.app): connect a wallet on Base Sepolia, claim mock tokens, deposit, and save a plan. You'll need Base Sepolia ETH for gas. Saved plans only buy automatically when a keeper is active, and the Activity feed requires a separate, long-running indexer.
 
 The Base Sepolia-only NVDAx and SPYx mock feeds return their last configured prices with the current block timestamp. The seeded prices ($200 and $600) do not expire or require a keeper to refresh them. These are demo prices, not live market data.
 
@@ -66,6 +66,17 @@ Then:
 INDEXER_URL=https://<app>.fly.dev KEEPER_URL=https://<app>.fly.dev npm run enrich:base-sepolia
 ```
 
+### Keeper (GitHub Actions)
+
+Add a repository Actions secret named `KEEPER_KEY` with a fresh test wallet's
+private key (fund the wallet with about 0.05 Base Sepolia ETH for gas). Once the
+workflow is on the repository's default branch, GitHub Actions runs a tick and
+risk round about every five minutes, sometimes later. Use **Actions → Base
+Sepolia keeper → Run workflow** to run it manually.
+
+This mode does not host an HTTP server. The Activity feed stays empty unless
+you also host a long-running indexer and configure its URL in the app.
+
 ## 3. Build and host the app
 
 ```sh
@@ -87,7 +98,7 @@ BREAKWATER_DEPLOYMENT=../deployments/base-sepolia.json npm run build
 3. Open the app → Connect browser wallet → accept terms
 4. **Get test USDC + xStocks** (24h cooldown)
 5. Set up account (sequential txs) → create a small plan
-6. Confirm keeper `/healthz` is ok and a tick lands in Activity
+6. Confirm a tick lands in Activity if an indexer is hosted (and check keeper `/healthz` when available). With GitHub Actions, check the run log for the tick and its transaction hash instead.
 7. Cash out a small amount; check LTV / safe-until
 
 ## Honest limits
