@@ -1,0 +1,50 @@
+name: Base Sepolia keeper
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: keeper
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: xlayer-readiness
+      - name: Check keeper secret
+        id: config
+        env:
+          KEEPER_KEY: ${{ secrets.KEEPER_KEY }}
+        run: |
+          if [ -z "$KEEPER_KEY" ]; then
+            echo "::notice::KEEPER_KEY is not configured; skipping the Base Sepolia keeper."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: keeper/package-lock.json
+      - run: npm ci
+        if: steps.config.outputs.enabled == 'true'
+      - run: npm start
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          ONCE: "1"
+          KEEPER_KEY: ${{ secrets.KEEPER_KEY }}
+          RPC_URL: https://base-sepolia-rpc.publicnode.com
+          LOG_WINDOW: "50000"
+          DEPLOYMENT: ../deployments/base-sepolia.json
+          INSTANCE: keeper-actions
+          PORT: "0"
