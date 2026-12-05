@@ -18,6 +18,8 @@ jobs:
         working-directory: keeper
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: xlayer-readiness
       - name: Check keeper secret
         id: config
         env:
@@ -41,7 +43,8 @@ jobs:
         env:
           ONCE: "1"
           KEEPER_KEY: ${{ secrets.KEEPER_KEY }}
-          RPC_URL: https://sepolia.base.org
+          RPC_URL: https://base-sepolia-rpc.publicnode.com
+          LOG_WINDOW: "50000"
           DEPLOYMENT: ../deployments/base-sepolia.json
           INSTANCE: keeper-actions
           PORT: "0"

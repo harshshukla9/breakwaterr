@@ -69,10 +69,12 @@ INDEXER_URL=https://<app>.fly.dev KEEPER_URL=https://<app>.fly.dev npm run enric
 ### Keeper (GitHub Actions)
 
 Add a repository Actions secret named `KEEPER_KEY` with a fresh test wallet's
-private key (fund the wallet with about 0.05 Base Sepolia ETH for gas). Once the
-workflow is on the repository's default branch, GitHub Actions runs a tick and
-risk round about every five minutes, sometimes later. Use **Actions → Base
-Sepolia keeper → Run workflow** to run it manually.
+private key (fund the wallet with about 0.05 Base Sepolia ETH for gas). The
+workflow runs on the default branch (`main`) and checks out the keeper and its
+deployment manifest from `xlayer-readiness`. It runs a tick and risk round about
+every five minutes, sometimes later. Use **Actions → Base Sepolia keeper → Run
+workflow** to run it manually. It scans account history through
+`https://base-sepolia-rpc.publicnode.com` with a maximum 50,000-block window.
 
 This mode does not host an HTTP server. The Activity feed stays empty unless
 you also host a long-running indexer and configure its URL in the app.
