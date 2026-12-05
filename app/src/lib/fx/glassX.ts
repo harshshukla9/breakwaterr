@@ -1,6 +1,6 @@
 // @ts-nocheck -- ported as-is from the design handoff (breakwater-design-handoff/src/lib/glassX.js).
 // Glass layered-X hero (WebGL1, no deps). mountGlassX(canvas, scrollHost, onProgress) -> { stop }
-function bwCore(cv, host, onP) {
+function bwCore(cv, host, onP = null) {
   var gl = null;
   try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); } catch (e) {}
   if (!gl) return { stop: function () {} };
