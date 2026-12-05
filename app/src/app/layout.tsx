@@ -1,33 +1,36 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { Shell } from "@/components/Shell";
+import "@/styles/breakwater.css";
 import "./globals.css";
 
-const manrope = localFont({
-  src: "../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
-  variable: "--font-manrope",
-  display: "swap",
-  weight: "200 800",
-});
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Breakwater — circuit-guarded xStocks autopilot",
+  title: "Breakwater · Stocks on autopilot, guarded through the weekend",
   description:
-    "Set a USDC amount, a basket of xStocks and a cadence once. Idle cash earns vault yield, and on-chain guard circuits approve every buy, borrow and trim.",
+    "Breakwater buys tokenized US stocks on your schedule, lends against them, and trims the loan before the market closes. On-chain circuits approve every move.",
   icons: { icon: "/favicon.svg" },
   openGraph: {
-    title: "Breakwater — Your xStocks. Guarded autopilot.",
-    description: "DCA into xStocks with vault yield and on-chain weekend risk controls.",
-    images: [{ url: "/videos/treasury-harbor-poster.jpg", width: 1280, height: 720, alt: "Breakwater harbor" }],
+    title: "Breakwater · Stocks on autopilot, guarded through the weekend",
+    description: "Scheduled xStocks buys, cash out without selling, and a weekend trim approved by on-chain circuits.",
   },
 };
 
-export const viewport: Viewport = { themeColor: "#E5F7FA", colorScheme: "light" };
+export const viewport: Viewport = { themeColor: "#090B0D", colorScheme: "dark light" };
+
+// Runs before the first paint, so a saved light theme never flashes dark (static export, no cookies).
+// ThemeToggle writes the same key.
+const THEME_SCRIPT = `(function(){try{if(localStorage.getItem("bw-theme")==="light")document.documentElement.classList.add("lt")}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={manrope.variable}>
+    <html lang="en" className={`bw a-teal ${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <Shell>{children}</Shell>
       </body>
