@@ -2,11 +2,12 @@
 // through a buy, a cash out and a pre-holiday trim. Skipped when Foundry is not installed.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   createPublicClient,
   createTestClient,
@@ -18,7 +19,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { planManagerAbi } from "../../sdk/abi.ts";
 import { Keeper } from "../src/keeper.ts";
@@ -41,6 +42,7 @@ const PORT = 8600 + Math.floor(Math.random() * 300);
 const RPC = `http://127.0.0.1:${PORT}`;
 const contractsDir = fileURLToPath(new URL("../../contracts", import.meta.url));
 const depFile = fileURLToPath(new URL("../../deployments/e2e.json", import.meta.url));
+const mainFile = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 // anvil dev keys: 0 owner, 1 alice, 3 keeper
 const OWNER_KEY: Hex = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 const ALICE_KEY: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
@@ -121,6 +123,39 @@ after(() => {
 });
 
 test("keeper runs the guarded journey", { skip, timeout: 240_000 }, async (t) => {
+  await t.test("one-shot keeper exits after the tick and risk rounds", async () => {
+    const run = (key: Hex) =>
+      promisify(execFile)(process.execPath, [mainFile], {
+        env: {
+          ...process.env,
+          ONCE: "1",
+          RPC_URL: RPC,
+          DEPLOYMENT: depFile,
+          KEEPER_KEY: key,
+          INSTANCE: "e2e-once",
+          PORT: String(PORT),
+          INDEXER_PORT: String(PORT),
+        },
+        timeout: 15_000,
+      });
+    const id = await testClient.snapshot();
+    try {
+      await assert.rejects(run(generatePrivateKey()), {
+        code: 1,
+        stdout: /tick round[^\n]*send failed[\s\S]*risk round/,
+      });
+      const { stdout } = await run(KEEPER_KEY);
+      assert.match(stdout, /\[e2e-once\] tick round \{ sent: 1/);
+      assert.match(stdout, /\[e2e-once\] risk round \{ sent: 0, outcomes: \[\] \}/);
+      assert.equal((await view(dep.alice)).plan.ticks, 1n);
+
+      const empty = await run(KEEPER_KEY);
+      assert.match(empty.stdout, /\[e2e-once\] tick round \{ sent: 0, outcomes: \[\] \}/);
+    } finally {
+      await testClient.revert({ id });
+    }
+  });
+
   await t.test("finds onboarded accounts from events", async () => {
     await keeper.tickRound();
     assert.ok(keeper.index.accounts.has(dep.alice as Address));
