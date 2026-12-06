@@ -1,4 +1,4 @@
-// @ts-nocheck -- ported as-is from the design handoff (breakwater-design-handoff/src/lib/glassX.js).
+// @ts-nocheck -- ported as-is from the design brief (Appendix B, glassX.js).
 // Glass layered-X hero (WebGL1, no deps). mountGlassX(canvas, scrollHost, onProgress) -> { stop }
 function bwCore(cv, host, onP = null) {
   var gl = null;
@@ -69,10 +69,7 @@ function bwCore(cv, host, onP = null) {
   function prog() {
     if (!host || reduce) return 0;
     var r = host.getBoundingClientRect(), pin = cv.parentElement ? cv.parentElement.clientHeight : r.height;
-    // A normal-flow hero has no pinned travel; animate over its own height
-    // instead of jumping straight to maximum zoom after one pixel of scroll.
-    var travel = r.height > pin + 1 ? r.height - pin : r.height;
-    return Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
+    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - pin)));
   }
   function draw(now) {
     var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
@@ -85,19 +82,15 @@ function bwCore(cv, host, onP = null) {
     if (onP && p !== lastP) { lastP = p; onP(p); }
     sx += (mx - sx) * 0.05; sy += (my - sy) * 0.05;
     gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uT, reduce ? 1.2 : (now - t0) / 1000); gl.uniform3f(U.uAc, ac[0], ac[1], ac[2]);
-    // Preserve breathing room on tall phone canvases as well as wide screens.
-    var fit = Math.max(1, ch / cw);
-    gl.uniform1f(U.uZoom, (5.2 - 3.5 * e) * fit); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
+    gl.uniform1f(U.uZoom, 5.2 - 3.5 * e); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
     gl.uniform1f(U.uLight, (bg[0] + bg[1] + bg[2]) > 1.5 ? 1 : 0); gl.uniform1f(U.uSpin, e);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop(now) { if (!alive) return; raf = requestAnimationFrame(loop); if (!visible || now - last < 16) return; last = now; draw(now); }
   var mo = null;
-  function onResize() { if (reduce) draw(0); }
-  window.addEventListener('resize', onResize, { passive: true });
   if (reduce) { draw(0); try { mo = new MutationObserver(function () { draw(0); }); mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (e) {} }
   else raf = requestAnimationFrame(loop);
-  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); window.removeEventListener('resize', onResize); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
+  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
 }
 
 export { bwCore as mountGlassX };

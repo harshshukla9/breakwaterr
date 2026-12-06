@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#090B0D", colorScheme: "dark light" };
+export const viewport: Viewport = { themeColor: "#07090B", colorScheme: "dark light" };
 
 // Runs before the first paint, so a saved light theme never flashes dark (static export, no cookies).
 // ThemeToggle writes the same key.
