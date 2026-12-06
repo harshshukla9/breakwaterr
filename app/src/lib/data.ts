@@ -183,6 +183,7 @@ export async function dayFlags(day: number) {
 
 export interface FeedItem {
   id: string;
+  account?: string;
   time: number;
   tx: string;
   event: string;

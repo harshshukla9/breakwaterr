@@ -31,6 +31,7 @@ export default function Dashboard() {
   const acct = useAccountData(w.address, meta);
   const v = acct.data?.view;
   const safe = useSafeUntil(now, v?.ltvPct, v?.config.profile);
+  const activity = useActivity(v?.config.expiry ? w.address : undefined);
 
   if (!w.address) return <Landing />;
   if (error) {
@@ -312,12 +313,12 @@ export default function Dashboard() {
             trimTo={caps.trimTo}
             weekendNow={!!safe?.weekendNow}
             now={now}
-            lastBuy={plan.n > 0 && plan.ticks > 0n ? Number(plan.nextTick) - plan.period : undefined}
+            lastBuy={activity.data?.items.find((it) => it.event === "Bought" && it.account?.toLowerCase() === w.address?.toLowerCase())?.time}
           />
 
           <section className="bw-card bw-solid">
             <h2 className="bw-label">Activity</h2>
-            <ActivityList address={w.address} />
+            <ActivityList data={activity.data} error={activity.error} />
           </section>
 
           {isMockStack && <Faucet onDone={acct.refresh} />}
@@ -438,8 +439,7 @@ function feedIcon(it: FeedItem): ["ok" | "no" | "trim" | "in" | "out" | "dot", s
   return ["dot", "var(--mu)"];
 }
 
-function ActivityList({ address }: { address?: `0x${string}` }) {
-  const { data, error } = useActivity(address);
+function ActivityList({ data, error }: Pick<ReturnType<typeof useActivity>, "data" | "error">) {
   const [all, setAll] = useState(false);
   if (!cfg.indexerUrl) return <p className="bw-p bw-mu">Activity history isn&apos;t connected for this deployment yet.</p>;
   if (error && !data) return <p className="bw-p bw-mu">Couldn&apos;t load activity right now.</p>;
