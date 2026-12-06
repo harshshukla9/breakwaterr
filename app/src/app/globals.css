@@ -315,7 +315,19 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-dl dd { margin: 0; text-align: right; }
 .bw-inline-warn { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0 0; font-size: 13px; line-height: 1.45; }
 .bw-inline-warn svg { margin-top: 2px; }
-.bw-chip-sm { margin: 8px auto 4px; }
+/* Guards panel: this week in UTC */
+.bw-wk { margin: 18px 0 16px; }
+.bw-wk-head { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 11px; color: var(--mu); }
+.bw-wk-track { position: relative; height: 44px; }
+.bw-wk-base, .bw-wk-open, .bw-wk-closed { position: absolute; top: 20px; height: 8px; border-radius: 4px; }
+.bw-wk-base { left: 0; right: 0; background: var(--hl); }
+.bw-wk-closed { background: repeating-linear-gradient(135deg, var(--hl2) 0 3px, transparent 3px 7px); }
+.bw-wk-open { background: var(--ac); box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 50%, transparent); }
+.bw-wk-mark { position: absolute; top: 12px; height: 24px; width: 2px; margin-left: -1px; border-radius: 1px; }
+.bw-wk-now { position: absolute; top: 17px; width: 14px; height: 14px; margin-left: -7px; border-radius: 7px; background: var(--tx); border: 3px solid var(--ac); box-shadow: 0 0 14px var(--ac); }
+.bw-wk-tag { position: absolute; top: -2px; transform: translateX(-50%); white-space: nowrap; font-size: 10px; }
+.bw-wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 6px; text-align: center; font-size: 11px; color: var(--mu); }
+.bw-wk-note { margin-top: 12px; }
 .bw-guard-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--hl); font-size: 14px; }
 .bw-guard-s { font-size: 12px; }
 .bw-feed { list-style: none; margin: 10px 0 0; padding: 0; }
