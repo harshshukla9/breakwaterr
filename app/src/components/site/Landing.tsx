@@ -244,12 +244,14 @@ export default function Landing() {
             <div className="bw-hero-copy">
               <h1 className="bw-h1">Stocks on autopilot.</h1>
             </div>
-            <canvas
-              ref={core}
-              className="bw-hero-canvas"
-              role="img"
-              aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
-            />
+            <div className="bw-hero-visual">
+              <canvas
+                ref={core}
+                className="bw-hero-canvas"
+                role="img"
+                aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
+              />
+            </div>
           </div>
         </section>
 

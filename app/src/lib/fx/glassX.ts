@@ -85,15 +85,19 @@ function bwCore(cv, host, onP = null) {
     if (onP && p !== lastP) { lastP = p; onP(p); }
     sx += (mx - sx) * 0.05; sy += (my - sy) * 0.05;
     gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uT, reduce ? 1.2 : (now - t0) / 1000); gl.uniform3f(U.uAc, ac[0], ac[1], ac[2]);
-    gl.uniform1f(U.uZoom, 5.2 - 3.5 * e); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
+    // Preserve breathing room on tall phone canvases as well as wide screens.
+    var fit = Math.max(1, ch / cw);
+    gl.uniform1f(U.uZoom, (5.2 - 3.5 * e) * fit); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
     gl.uniform1f(U.uLight, (bg[0] + bg[1] + bg[2]) > 1.5 ? 1 : 0); gl.uniform1f(U.uSpin, e);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop(now) { if (!alive) return; raf = requestAnimationFrame(loop); if (!visible || now - last < 16) return; last = now; draw(now); }
   var mo = null;
+  function onResize() { if (reduce) draw(0); }
+  window.addEventListener('resize', onResize, { passive: true });
   if (reduce) { draw(0); try { mo = new MutationObserver(function () { draw(0); }); mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (e) {} }
   else raf = requestAnimationFrame(loop);
-  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
+  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); window.removeEventListener('resize', onResize); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
 }
 
 export { bwCore as mountGlassX };

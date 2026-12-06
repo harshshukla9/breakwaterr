@@ -82,7 +82,8 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 
 .bw-hero { position: relative; }
 .bw-hero-pin { position: relative; min-height: calc(100svh - var(--bw-header-clearance)); padding-top: clamp(32px, 6svh, 64px); display: flex; flex-direction: column; }
-.bw-hero-canvas { width: 100%; height: clamp(280px, 60svh, 680px); flex: 1; min-height: 280px; display: block; pointer-events: none; }
+.bw-hero-visual { position: relative; flex: 1; min-height: 280px; }
+.bw-hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .bw-hero-copy { position: relative; width: 100%; max-width: var(--bw-page-width); margin: 0 auto; padding: 0 var(--bw-page-gutter); text-align: center; }
 .bw-hero-copy .bw-h1 { max-width: 1080px; margin: 0 auto; font-size: clamp(36px, 5vw, 76px); line-height: 1.06; }
 
