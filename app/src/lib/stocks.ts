@@ -68,7 +68,7 @@ export interface DcaResult {
 
 async function getJson<T>(path: string): Promise<T> {
   const base = marketApiBase();
-  if (!base) throw new Error("Keeper URL is not configured — start the local stack so live market data can load.");
+  if (!base) throw new Error("Live prices are unavailable: no keeper URL is configured.");
   const res = await fetch(`${base}${path}`);
   const body = (await res.json()) as T & { error?: string };
   if (!res.ok) throw new Error(body.error || `Market API ${res.status}`);

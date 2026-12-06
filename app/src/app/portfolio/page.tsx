@@ -84,7 +84,7 @@ function PortfolioBody({
         <div>
           <h1>Portfolio</h1>
           <p className="dashboard-muted">
-            Everything you hold — wallet USDC, vault cash earning yield, xStocks, and any borrow against collateral.
+            Everything you hold: wallet USDC, vault cash earning yield, xStocks, and any borrow against collateral.
           </p>
         </div>
       </div>
@@ -196,7 +196,7 @@ function PortfolioBody({
               {!holdings.some((h) => h.bal > 0n) && v.collateral === 0n && vaultUsd === 0 && walletUsdc === 0 && (
                 <tr>
                   <td colSpan={4} className="mut">
-                    Empty for now — claim faucet tokens and deposit from the dashboard.
+                    Empty for now. Claim faucet tokens and deposit from the dashboard.
                   </td>
                 </tr>
               )}
@@ -242,7 +242,7 @@ function PortfolioBody({
                 </>
               ) : (
                 <p className="s">
-                  No open loan. Cash out borrows USDC against xStocks without selling — if your risk profile allows.
+                  No open loan. Cash out borrows USDC against xStocks without selling, if your risk profile allows.
                 </p>
               )}
             </div>
@@ -251,7 +251,7 @@ function PortfolioBody({
           <div>
             <h3 style={{ margin: "8px 0 6px", fontSize: 15 }}>Live yield events</h3>
             <p className="small mut" style={{ marginTop: 0 }}>
-              Mirrored micro-credits ({`0.000003`}–{`0.00001`} USDC) every second for demo feel — not on-chain until a
+              Mirrored micro-credits ({`0.000003`}–{`0.00001`} USDC) every second for demo feel, not on-chain until a
               real vault harvest.
             </p>
             <ul className="portfolio-yield-feed">
@@ -270,7 +270,7 @@ function PortfolioBody({
 
       <div className="notice warn">
         Live yield ticks and interest drips are <strong>UI demos</strong> for impression only. On-chain vault balances
-        update when you deposit, withdraw, or the keeper buys — not every second.
+        update when you deposit, withdraw, or the keeper buys, not every second.
       </div>
     </div>
   );

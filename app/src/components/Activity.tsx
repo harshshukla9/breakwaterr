@@ -16,7 +16,7 @@ export function Activity({ address, limit = 30 }: { address?: Address; limit?: n
   if (data.items.length === 0) {
     return (
       <p className="mut">
-        No activity yet. After your first autopilot buy or cash-out, you’ll see each action here — including why the guard
+        No activity yet. After your first autopilot buy or cash-out, you’ll see each action here, including why the guard
         approved or blocked it.
       </p>
     );
