@@ -69,9 +69,6 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 
 /* ---------- Landing ---------- */
 .bw-site { position: relative; min-height: 100vh; }
-/* Three teal blobs on a fixed layer behind everything; page content sits above at z-index 1. */
-.bw-orbs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.bw-site .bw-banner, .bw-site-main { position: relative; z-index: 1; }
 .bw-index { position: fixed; left: 24px; top: 50%; transform: translateY(-50%); z-index: 9; display: flex; flex-direction: column; gap: 16px; transition: opacity .4s ease; }
 .bw-index a { display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); transition: color .25s; }
 .bw-index-mark { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; transition: background .25s; }
@@ -207,8 +204,9 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-start .bw-body { margin: 16px auto 0; max-width: 460px; }
 
 /* Footer */
-.bw-site-foot { position: relative; z-index: 1; margin-top: 40px; overflow: clip; }
-.bw-foot-in { max-width: var(--bw-page-width); margin: 0 auto; padding: 72px var(--bw-page-gutter) 0; }
+.bw-site-foot { position: relative; margin-top: 40px; }
+/* The footer ends at the link columns. */
+.bw-foot-in { max-width: var(--bw-page-width); margin: 0 auto; padding: 72px var(--bw-page-gutter) 56px; }
 .bw-foot-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 40px 32px; }
 .bw-foot-brand { max-width: 380px; }
 .bw-foot-brand .bw-brand { display: inline-flex; font-size: 18px; }
@@ -217,10 +215,6 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-foot-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .bw-foot-list a, .bw-foot-list button { padding: 0; border: 0; background: transparent; color: var(--mu); font-size: 15px; text-align: left; }
 .bw-foot-list a:hover, .bw-foot-list button:hover { color: var(--tx); opacity: 1; }
-.ftw { margin-top: 72px; text-align: center; font-size: min(16.5vw, 240px); font-weight: 500; letter-spacing: -.06em; line-height: .82; white-space: nowrap; color: transparent; background: linear-gradient(180deg, var(--ac) 0%, color-mix(in srgb, var(--ac) 25%, transparent) 55%, transparent 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1px color-mix(in srgb, var(--ac) 40%, transparent); filter: drop-shadow(0 0 30px color-mix(in srgb, var(--ac) 35%, transparent)); user-select: none; }
-.bw-foot-base { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; align-items: center; padding: 24px 0 36px; border-top: 1px solid var(--hl); font-size: 13px; line-height: 1.6; color: var(--mu); }
-.bw-foot-base p { margin: 0; max-width: 620px; }
-.bw-foot-base .mono { font-size: 12px; }
 
 /* Keep links truly centered, independent of brand/action widths. On narrower
    screens give them their own row rather than squeezing either side. */

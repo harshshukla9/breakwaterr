@@ -46,13 +46,6 @@ const INDEX = [
   ["start", "Start"],
 ];
 
-/** Three blobs, each with its own speeds and delays so they never move in step. */
-const ORBS = [
-  { dx: "13s", dy: "8.3s", d1: "-4s", d2: "-2s" },
-  { dx: "17s", dy: "11.7s", d1: "-11s", d2: "-7s" },
-  { dx: "21s", dy: "6.9s", d1: "-2s", d2: "-9s" },
-];
-
 export default function Landing() {
   const w = useWallet();
   const [walletOpen, setWalletOpen] = useState(false);
@@ -208,14 +201,6 @@ export default function Landing() {
 
   return (
     <div className="bw-site">
-      <div className="bw-orbs" aria-hidden="true">
-        {ORBS.map((o) => (
-          <span key={o.dx} className="ob" style={{ ["--dx" as string]: o.dx, ["--dy" as string]: o.dy, animationDelay: o.d1 }}>
-            <span className="orb" style={{ animationDelay: o.d2 }} />
-          </span>
-        ))}
-      </div>
-
       <div className={loaded ? "ld done" : "ld"} aria-hidden="true">
         <svg width="76" height="76" viewBox="0 0 26 26">
           <rect x="14" y="4" width="9" height="5" rx="1" fill="none" stroke="var(--tx)" strokeWidth="0.8" />
@@ -590,13 +575,6 @@ export default function Landing() {
                 </li>
               </ul>
             </nav>
-          </div>
-          <div aria-hidden="true" className="ftw">
-            Breakwater
-          </div>
-          <div className="bw-foot-base">
-            <p>Not available to US persons or users in restricted countries. The contracts are unaudited, so use small amounts.</p>
-            <p className="mono">Built for X Layer TapeOut Accelerate</p>
           </div>
         </div>
       </footer>
