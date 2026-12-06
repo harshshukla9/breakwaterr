@@ -1,6 +1,6 @@
 // @ts-nocheck -- ported as-is from the design brief (Appendix B, glassX.js).
 // Glass layered-X hero (WebGL1, no deps). mountGlassX(canvas, scrollHost, onProgress) -> { stop }
-function bwCore(cv, host, onP = null) {
+function bwCore(cv: HTMLCanvasElement, host: HTMLElement | null, onP?: (p: number) => void): { stop(): void } {
   var gl = null;
   try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); } catch (e) {}
   if (!gl) return { stop: function () {} };

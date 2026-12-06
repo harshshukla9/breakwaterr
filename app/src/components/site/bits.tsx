@@ -166,15 +166,26 @@ export function Ticker() {
   );
 }
 
-/** Dot plus corner brackets that wrap links and buttons. Mouse devices only; touch keeps the system cursor. */
+/** Dot plus corner brackets that wrap links and buttons. Mouse devices only; touch keeps the system cursor.
+ *  Also drives the pointer spotlight on glowing panels. */
 export function BracketCursor() {
   const box = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const c = mountBracketCursor(box.current, dot.current);
     if (c.fine) document.documentElement.classList.add("fine");
+    // Glowing outlines: a spotlight follows the pointer inside the nearest .gl panel.
+    const spot = (e: MouseEvent) => {
+      const el = e.target instanceof Element ? e.target.closest<HTMLElement>(".gl") : null;
+      if (!el) return;
+      const b = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${e.clientX - b.left}px`);
+      el.style.setProperty("--my", `${e.clientY - b.top}px`);
+    };
+    window.addEventListener("mousemove", spot, { passive: true });
     return () => {
       c.stop();
+      window.removeEventListener("mousemove", spot);
       document.documentElement.classList.remove("fine");
     };
   }, []);
