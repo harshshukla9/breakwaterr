@@ -31,7 +31,7 @@ function bwCore(cv: HTMLCanvasElement, host: HTMLElement | null, onP?: (p: numbe
     'void main(){vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
     ' vec3 ro=vec3(0.,.05,uZoom);vec3 rd=normalize(vec3(uv,-1.55));vec3 L=normalize(vec3(-.45,.85,.35));',
     ' float t=0.,g=0.,hit=0.;float pu=pulse();',
-    ' for(int i=0;i<130;i++){vec3 q=ro+rd*t;float d=map(q);g+=exp(-max(d,0.)*10.)*.008;if(d<.001){hit=1.;break;}t+=d*.9;if(t>14.)break;}',
+    ' for(int i=0;i<130;i++){vec3 q=ro+rd*t;float d=map(q);g+=exp(-max(d,0.)*14.)*.005;if(d<.001){hit=1.;break;}t+=d*.9;if(t>14.)break;}',
     ' vec3 col=vec3(0.);float a=0.;',
     ' if(hit>.5){vec3 p=ro+rd*t;vec3 n=nor(p);vec3 v=-rd;',
     '  float fr=.04+.96*pow(1.-max(dot(n,v),0.),5.);',
@@ -50,7 +50,7 @@ function bwCore(cv: HTMLCanvasElement, host: HTMLElement | null, onP?: (p: numbe
     ' if(hit<.5&&rd.y<0.){float ft=(-1.3-ro.y)/rd.y;vec3 fp=ro+rd*ft;float r=length(fp.xz);',
     '  float sh=1.;float st=.05;for(int i=0;i<28;i++){float h=map(fp+L*st);sh=min(sh,10.*h/st);st+=clamp(h,.03,.25);if(sh<.01||st>4.)break;}',
     '  float fade=exp(-r*r*.35)*smoothstep(-.5,-.28,uv.y);',
-    '  float gl2=exp(-r*r*1.1)*(.18+.35*pu)*fade;float sa=(1.-clamp(sh,0.,1.))*(uLight>.5?.4:.65)*fade;',
+    '  float gl2=0.;float sa=(1.-clamp(sh,0.,1.))*(uLight>.5?.4:.65)*fade;',
     '  float ga=clamp(g*(.4+.5*pu)+gl2,0.,.85);a=ga+sa*(1.-ga);col=uAc*ga;}',
     ' else if(hit<.5){a=clamp(g*(.4+.5*pu),0.,.85);col=uAc*a;}',
     ' gl_FragColor=vec4(col,a);}'
