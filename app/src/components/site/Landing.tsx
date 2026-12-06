@@ -238,8 +238,6 @@ export default function Landing() {
         </div>
       </header>
 
-      <Ticker />
-
       <main id="top" tabIndex={-1}>
         <section id="hero" ref={hero} className="bw-hero">
           <div className="bw-hero-pin">
@@ -254,6 +252,8 @@ export default function Landing() {
             />
           </div>
         </section>
+
+        <Ticker />
 
         <section id="fees" className="bw-facts">
           <div className="bw-facts-in">
