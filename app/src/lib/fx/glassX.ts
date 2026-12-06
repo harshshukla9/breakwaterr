@@ -1,6 +1,6 @@
-// @ts-nocheck -- ported as-is from the design handoff (breakwater-design-handoff/src/lib/glassX.js).
+// @ts-nocheck -- ported as-is from the design brief (Appendix B, glassX.js).
 // Glass layered-X hero (WebGL1, no deps). mountGlassX(canvas, scrollHost, onProgress) -> { stop }
-function bwCore(cv, host, onP = null) {
+function bwCore(cv: HTMLCanvasElement, host: HTMLElement | null, onP?: (p: number) => void): { stop(): void } {
   var gl = null;
   try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); } catch (e) {}
   if (!gl) return { stop: function () {} };
@@ -31,7 +31,7 @@ function bwCore(cv, host, onP = null) {
     'void main(){vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
     ' vec3 ro=vec3(0.,.05,uZoom);vec3 rd=normalize(vec3(uv,-1.55));vec3 L=normalize(vec3(-.45,.85,.35));',
     ' float t=0.,g=0.,hit=0.;float pu=pulse();',
-    ' for(int i=0;i<130;i++){vec3 q=ro+rd*t;float d=map(q);g+=exp(-max(d,0.)*10.)*.008;if(d<.001){hit=1.;break;}t+=d*.9;if(t>14.)break;}',
+    ' for(int i=0;i<130;i++){vec3 q=ro+rd*t;float d=map(q);g+=exp(-max(d,0.)*14.)*.005;if(d<.001){hit=1.;break;}t+=d*.9;if(t>14.)break;}',
     ' vec3 col=vec3(0.);float a=0.;',
     ' if(hit>.5){vec3 p=ro+rd*t;vec3 n=nor(p);vec3 v=-rd;',
     '  float fr=.04+.96*pow(1.-max(dot(n,v),0.),5.);',
@@ -50,7 +50,7 @@ function bwCore(cv, host, onP = null) {
     ' if(hit<.5&&rd.y<0.){float ft=(-1.3-ro.y)/rd.y;vec3 fp=ro+rd*ft;float r=length(fp.xz);',
     '  float sh=1.;float st=.05;for(int i=0;i<28;i++){float h=map(fp+L*st);sh=min(sh,10.*h/st);st+=clamp(h,.03,.25);if(sh<.01||st>4.)break;}',
     '  float fade=exp(-r*r*.35)*smoothstep(-.5,-.28,uv.y);',
-    '  float gl2=exp(-r*r*1.1)*(.18+.35*pu)*fade;float sa=(1.-clamp(sh,0.,1.))*(uLight>.5?.4:.65)*fade;',
+    '  float gl2=0.;float sa=(1.-clamp(sh,0.,1.))*(uLight>.5?.4:.65)*fade;',
     '  float ga=clamp(g*(.4+.5*pu)+gl2,0.,.85);a=ga+sa*(1.-ga);col=uAc*ga;}',
     ' else if(hit<.5){a=clamp(g*(.4+.5*pu),0.,.85);col=uAc*a;}',
     ' gl_FragColor=vec4(col,a);}'
@@ -69,10 +69,7 @@ function bwCore(cv, host, onP = null) {
   function prog() {
     if (!host || reduce) return 0;
     var r = host.getBoundingClientRect(), pin = cv.parentElement ? cv.parentElement.clientHeight : r.height;
-    // A normal-flow hero has no pinned travel; animate over its own height
-    // instead of jumping straight to maximum zoom after one pixel of scroll.
-    var travel = r.height > pin + 1 ? r.height - pin : r.height;
-    return Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
+    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - pin)));
   }
   function draw(now) {
     var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
@@ -85,19 +82,15 @@ function bwCore(cv, host, onP = null) {
     if (onP && p !== lastP) { lastP = p; onP(p); }
     sx += (mx - sx) * 0.05; sy += (my - sy) * 0.05;
     gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uT, reduce ? 1.2 : (now - t0) / 1000); gl.uniform3f(U.uAc, ac[0], ac[1], ac[2]);
-    // Preserve breathing room on tall phone canvases as well as wide screens.
-    var fit = Math.max(1, ch / cw);
-    gl.uniform1f(U.uZoom, (5.2 - 3.5 * e) * fit); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
+    gl.uniform1f(U.uZoom, 5.2 - 3.5 * e); gl.uniform2f(U.uM, reduce ? 0 : sx, reduce ? 0 : sy);
     gl.uniform1f(U.uLight, (bg[0] + bg[1] + bg[2]) > 1.5 ? 1 : 0); gl.uniform1f(U.uSpin, e);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop(now) { if (!alive) return; raf = requestAnimationFrame(loop); if (!visible || now - last < 16) return; last = now; draw(now); }
   var mo = null;
-  function onResize() { if (reduce) draw(0); }
-  window.addEventListener('resize', onResize, { passive: true });
   if (reduce) { draw(0); try { mo = new MutationObserver(function () { draw(0); }); mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (e) {} }
   else raf = requestAnimationFrame(loop);
-  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); window.removeEventListener('resize', onResize); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
+  return { stop: function () { alive = false; cancelAnimationFrame(raf); window.removeEventListener('mousemove', onMove); if (io) io.disconnect(); if (mo) mo.disconnect(); } };
 }
 
 export { bwCore as mountGlassX };

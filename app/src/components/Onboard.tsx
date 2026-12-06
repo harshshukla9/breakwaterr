@@ -67,7 +67,7 @@ export function Onboard({ meta, data, now, onDone }: { meta: Meta; data: Account
         <p className="mut">
           In one {strategy === "sequential" ? `set of ${calls.length} transactions` : "signature"} you’ll deposit USDC into
           the {isMockStack ? "demo" : "Morpho"} vault (it earns yield until each buy) and set how much the keeper may spend.
-          You keep custody — Breakwater only gets allowances you can revoke anytime.
+          You keep custody. Breakwater only gets allowances you can revoke anytime.
         </p>
         <div className="row">
           <div className="field">

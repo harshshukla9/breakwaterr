@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { formatUnits } from "viem";
 import { MARKET_STATE_TEXT, PROFILES } from "@sdk/decode.ts";
 import { CAPS, priceToUsd } from "@sdk/position.ts";
@@ -10,9 +10,9 @@ import { Faucet } from "@/components/Faucet";
 import { Onboard } from "@/components/Onboard";
 import { Icon } from "@/components/site/bits";
 import Landing from "@/components/site/Landing";
+import { WeekStrip } from "@/components/site/WeekStrip";
 import { cfg, explorerTx, isMockStack } from "@/lib/config";
 import { type FeedItem, useAccountData, useActivity, useChainNow, useMarket, useMeta } from "@/lib/data";
-import { mountScene } from "@/lib/fx/guardChip";
 import { duration, usd, when } from "@/lib/format";
 import { useSafeUntil } from "@/lib/safe";
 import { useWallet } from "@/lib/wallet";
@@ -31,6 +31,7 @@ export default function Dashboard() {
   const acct = useAccountData(w.address, meta);
   const v = acct.data?.view;
   const safe = useSafeUntil(now, v?.ltvPct, v?.config.profile);
+  const activity = useActivity(v?.config.expiry ? w.address : undefined);
 
   if (!w.address) return <Landing />;
   if (error) {
@@ -303,11 +304,21 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <GuardCard paused={!!market?.paused} state={state} ltv={v.ltvPct} weekday={caps.weekday} weekend={caps.weekend} weekendNow={!!safe?.weekendNow} />
+          <GuardCard
+            paused={!!market?.paused}
+            state={state}
+            ltv={v.ltvPct}
+            weekday={caps.weekday}
+            weekend={caps.weekend}
+            trimTo={caps.trimTo}
+            weekendNow={!!safe?.weekendNow}
+            now={now}
+            lastBuy={activity.data?.items.find((it) => it.event === "Bought" && it.account?.toLowerCase() === w.address?.toLowerCase())?.time}
+          />
 
           <section className="bw-card bw-solid">
             <h2 className="bw-label">Activity</h2>
-            <ActivityList address={w.address} />
+            <ActivityList data={activity.data} error={activity.error} />
           </section>
 
           {isMockStack && <Faucet onDone={acct.refresh} />}
@@ -362,16 +373,22 @@ function GuardCard({
   ltv,
   weekday,
   weekend,
+  trimTo,
   weekendNow,
+  now,
+  lastBuy,
 }: {
   paused: boolean;
   state?: number;
   ltv: number;
   weekday: number;
   weekend: number;
+  trimTo: number;
   weekendNow: boolean;
+  now?: number;
+  lastBuy?: number;
 }) {
-  // What each circuit would say right now, from on-chain state. The chip mirrors these.
+  // What each circuit would say right now, from on-chain state.
   const cap = weekendNow ? weekend : weekday;
   const c3: [Tone, string] = cap === 0 ? ["k", "No borrowing"] : ltv > cap ? ["w", "Trim due"] : ["k", `Under ${cap}% cap`];
   const c2: [Tone, string] =
@@ -383,13 +400,6 @@ function GuardCard({
     { id: "C4", name: "Breaker", t: paused ? "n" : "k", s: paused ? "Tripped" : "Clear" },
   ];
   const states = g.map((x) => x.t);
-  const key = states.join("");
-  const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (!cv.current) return;
-    const s = mountScene(cv.current, "chip", key.split(""));
-    return () => s.stop();
-  }, [key]);
   const worst = states.includes("n") ? "n" : states.includes("w") ? "w" : "k";
   const TONE = { k: ["ok", "var(--ok)"], w: ["trim", "var(--wa)"], n: ["no", "var(--no)"] } as const;
   return (
@@ -401,12 +411,7 @@ function GuardCard({
           {worst === "k" ? "All clear" : worst === "w" ? "Attention" : "Paused"}
         </span>
       </div>
-      <canvas
-        ref={cv}
-        className="bw-chip-canvas bw-chip-sm"
-        role="img"
-        aria-label="A chip with four circuits, C1 to C4. Each lights up with its current decision."
-      />
+      {now !== undefined && cfg.calendar && <WeekStrip now={now} lastBuy={lastBuy} trimTo={trimTo} />}
       {g.map((x) => (
         <div key={x.id} className="bw-guard-row">
           <Icon name={TONE[x.t][0]} color={TONE[x.t][1]} />
@@ -434,8 +439,7 @@ function feedIcon(it: FeedItem): ["ok" | "no" | "trim" | "in" | "out" | "dot", s
   return ["dot", "var(--mu)"];
 }
 
-function ActivityList({ address }: { address?: `0x${string}` }) {
-  const { data, error } = useActivity(address);
+function ActivityList({ data, error }: Pick<ReturnType<typeof useActivity>, "data" | "error">) {
   const [all, setAll] = useState(false);
   if (!cfg.indexerUrl) return <p className="bw-p bw-mu">Activity history isn&apos;t connected for this deployment yet.</p>;
   if (error && !data) return <p className="bw-p bw-mu">Couldn&apos;t load activity right now.</p>;

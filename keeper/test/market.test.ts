@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSED, CLOSING_SOON, clockState, EXTENDED, isUsDst, nextWhere, SESSION, weekendCaps, type DayFlags } from "../../sdk/market.ts";
+import { CLOSED, CLOSING_SOON, clockState, closingSoonStarts, EXTENDED, isUsDst, nextWhere, SESSION, weekendCaps, type DayFlags } from "../../sdk/market.ts";
 
 const utc = (y: number, m: number, d: number, h: number, mi = 0) => Date.UTC(y, m - 1, d, h, mi) / 1000;
 const none: DayFlags = { holToday: false, holTomorrow: false, earlyClose: false };
@@ -30,6 +30,19 @@ test("DST boundaries", () => {
   assert.equal(isUsDst(utc(2026, 3, 8, 7)), true);
   assert.equal(isUsDst(utc(2026, 11, 1, 5, 59)), true);
   assert.equal(isUsDst(utc(2026, 11, 1, 6)), false);
+});
+
+test("weekly markers retain both Thanksgiving and early-close Friday risk windows", () => {
+  const monday = utc(2026, 11, 23, 0) / 86400;
+  const flags = Array.from({ length: 7 }, (_, i) => cal(monday + i));
+  assert.deepEqual(closingSoonStarts(monday, flags), [utc(2026, 11, 25, 19), utc(2026, 11, 27, 16)]);
+  assert.equal(clockState(utc(2026, 11, 27, 15), flags[4]), SESSION, "weekday rules return before Friday's second window");
+});
+
+test("weekly markers emit one Friday entry without duplicates in standard and daylight time", () => {
+  const flags = Array.from({ length: 7 }, () => none);
+  assert.deepEqual(closingSoonStarts(utc(2026, 11, 16, 0) / 86400, flags), [utc(2026, 11, 20, 19)]);
+  assert.deepEqual(closingSoonStarts(utc(2026, 7, 6, 0) / 86400, flags), [utc(2026, 7, 10, 18)]);
 });
 
 test("next weekend-cap start", async () => {

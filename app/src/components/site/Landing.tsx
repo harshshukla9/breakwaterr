@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@/lib/wallet";
 import { ConnectWalletModal, TERMS_KEY } from "@/components/ConnectWalletModal";
 import { mountGlassX } from "@/lib/fx/glassX";
-import { mountScene } from "@/lib/fx/guardChip";
 import { Icon, Logo, NetworkBanner, ThemeToggle, Ticker } from "./bits";
 
 type Verdict = "ok" | "no" | "trim" | "free";
 
+/** Sample week. Every number here is labelled Sample or Simulated on the page. */
 const WEEK: { when: string; title: string; big: string; sub: string; verdict: string; k: Verdict; barW?: string }[] = [
   { when: "Mon 14:30 UTC", title: "Autopilot buys", big: "$50.00", sub: "NVDAx 60% and SPYx 40%. Fee $0.13.", verdict: "C1 TradeGuard · Approved", k: "ok" },
   { when: "Tue 15:10 UTC", title: "Cash out", big: "$300.00", sub: "Borrowed against your stocks at 31% LTV.", verdict: "C3 LeverageGuard · Approved", k: "ok", barW: "44.3%" },
@@ -21,18 +21,12 @@ const WEEK: { when: string; title: string; big: string; sub: string; verdict: st
 const VERDICT_COLOR: Record<Verdict, string> = { ok: "var(--ok)", no: "var(--no)", trim: "var(--wa)", free: "var(--ac)" };
 const VERDICT_ICON = { ok: "ok", no: "no", trim: "trim", free: "go" } as const;
 
-const CIRCUITS = [
-  { id: "C1", name: "TradeGuard", q: "Can this buy go ahead?", size: "51 NAND" },
-  { id: "C2", name: "SessionClock", q: "Is the US market open, closing soon or closed?", size: "98 NAND" },
-  { id: "C3", name: "LeverageGuard", q: "Is this loan allowed, and is a trim due?", size: "135 NAND" },
-  { id: "C4", name: "Breaker", q: "Should buys and loans pause because prices broke?", size: "7 NAND + 1 LATCH" },
-];
-
-const EXITS = [
-  ["Withdraw", "Move your funds back to your wallet."],
-  ["Repay", "Pay down your loan at any time."],
-  ["Close all", "Shut down the whole position at once."],
-];
+/** Sample plan for the Autopilot tile: $50 every Monday for 8 weeks, 60% NVDAx and 40% SPYx. */
+const PLAN_WEEKS = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({
+  total: `$${k * 50}`,
+  a: `${((k * 60) / 8) * 0.6 * 1.25}%`,
+  b: `${((k * 60) / 8) * 0.4 * 1.25}%`,
+}));
 
 const FAQ = [
   ["Why trim the loan on Friday?", "US stocks can open much lower on Monday than they closed on Friday. Trimming to 25% LTV before weekends and holidays leaves room for that gap."],
@@ -45,30 +39,19 @@ const FAQ = [
 ];
 
 const INDEX = [
-  ["fees", "Fees"],
-  ["how", "How"],
+  ["product", "Product"],
   ["week", "Week"],
   ["guard", "Guard"],
-  ["circuits", "Circuits"],
-  ["exits", "Exits"],
   ["faq", "FAQ"],
   ["start", "Start"],
 ];
-
-const reducedMotion = () => {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-};
 
 export default function Landing() {
   const w = useWallet();
   const [walletOpen, setWalletOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [showIdx, setShowIdx] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
   const [active, setActive] = useState("");
   const [wkStatic, setWkStatic] = useState(false);
   const [mon, setMon] = useState(false);
@@ -76,7 +59,8 @@ export default function Landing() {
 
   const hero = useRef<HTMLElement>(null);
   const core = useRef<HTMLCanvasElement>(null);
-  const chip = useRef<HTMLCanvasElement>(null);
+  const heroText = useRef<HTMLDivElement>(null);
+  const heroFx = useRef<HTMLDivElement>(null);
   const week = useRef<HTMLElement>(null);
   const wkPin = useRef<HTMLDivElement>(null);
   const wkFill = useRef<HTMLDivElement>(null);
@@ -91,33 +75,49 @@ export default function Landing() {
     return () => clearTimeout(t);
   }, []);
 
-  // Animate only the decoration. Copy and actions stay in the document flow
-  // and remain readable/reachable throughout scrolling and keyboard focus.
+  // Pinned blocks stick just under the sticky header. The hero pin also fits the screen at rest,
+  // below the banner, header and ticker, so the buttons are above the fold.
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector<HTMLElement>(".bw-header");
+      const root = document.documentElement;
+      root.style.setProperty("--bw-header-h", `${header?.offsetHeight ?? 0}px`);
+      if (hero.current) root.style.setProperty("--bw-hero-top", `${Math.round(hero.current.getBoundingClientRect().top + window.scrollY)}px`);
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    const header = document.querySelector<HTMLElement>(".bw-header");
+    if (ro && header) ro.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  // Glass X: the camera moves into it as the hero scrolls. Text fades by 30%, chips by 20%.
   useEffect(() => {
     const cv = core.current;
     if (!cv) return;
-    const fx = mountGlassX(cv, hero.current);
+    const fx = mountGlassX(cv, hero.current, (p: number) => {
+      if (heroText.current) {
+        heroText.current.style.opacity = Math.max(0, 1 - p / 0.3).toFixed(3);
+        heroText.current.style.transform = `translateY(${(-p * 160).toFixed(1)}px)`;
+      }
+      if (heroFx.current) heroFx.current.style.opacity = Math.max(0, 1 - p / 0.2).toFixed(3);
+      cv.style.opacity = (1 - Math.max(0, (p - 0.8) / 0.2) * 0.65).toFixed(3);
+    });
     return () => fx.stop();
   }, []);
 
-  // Guard chip: C2 closing soon and C3 trim due, as on a Friday evening.
+  // Section index: shows after the hero, hides while the full-width week runs.
   useEffect(() => {
-    if (!chip.current) return;
-    const s = mountScene(chip.current, "chip", ["k", "w", "w", "k"]);
-    return () => s.stop();
-  }, []);
-
-  // Section index: appears after the hero, tracks the section in view.
-  useEffect(() => {
-    const onScroll = () => setShowIdx(window.scrollY > (hero.current?.offsetHeight ?? 1500) * 0.75);
+    const onScroll = () => setPastHero(window.scrollY > Math.min(1500, (hero.current?.offsetHeight ?? 2000) * 0.75));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     let io: IntersectionObserver | undefined;
     try {
-      io = new IntersectionObserver(
-        (es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-        { rootMargin: "-45% 0px -50% 0px" },
-      );
+      io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: "-45% 0px -50% 0px" });
       INDEX.forEach(([id]) => {
         const el = document.getElementById(id);
         if (el) io!.observe(el);
@@ -131,23 +131,46 @@ export default function Landing() {
     };
   }, []);
 
+  // Swipe row only on phones or with reduced motion. Everywhere else the section pins.
+  useEffect(() => {
+    let narrow: MediaQueryList, reduce: MediaQueryList;
+    try {
+      narrow = window.matchMedia("(max-width: 719px)");
+      reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    } catch {
+      return;
+    }
+    const sync = () => setWkStatic(narrow.matches || reduce.matches);
+    sync();
+    narrow.addEventListener("change", sync);
+    reduce.addEventListener("change", sync);
+    return () => {
+      narrow.removeEventListener("change", sync);
+      reduce.removeEventListener("change", sync);
+    };
+  }, []);
+
   // "One week on autopilot": six cards move along a curve as the pinned section scrolls.
   useEffect(() => {
+    if (wkStatic) {
+      wkCards.current.forEach((el) => {
+        if (!el) return;
+        el.style.transform = "";
+        el.style.opacity = "";
+        el.style.zIndex = "";
+      });
+      if (wkFill.current) wkFill.current.style.clipPath = "none";
+      return;
+    }
     let raf = 0;
     const run = () => {
-      const clearance = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bw-header-clearance")) || 0;
-      // The walkthrough needs room below the sticky navbar; otherwise use the
-      // same swipeable cards as mobile instead of clipping its title or cards.
-      const st = reducedMotion() || window.innerWidth < 720 || window.innerHeight - clearance < 640;
-      setWkStatic(st);
+      raf = 0;
       const sec = week.current;
-      if (!sec || st) {
-        if (wkFill.current) wkFill.current.style.clipPath = "none";
-        return;
-      }
+      if (!sec) return;
+      const top = wkPin.current ? parseFloat(getComputedStyle(wkPin.current).top) || 0 : 0;
       const b = sec.getBoundingClientRect();
       const pin = wkPin.current?.offsetHeight ?? 820;
-      const p = Math.min(1, Math.max(0, (clearance - b.top) / Math.max(1, b.height - pin)));
+      const p = Math.min(1, Math.max(0, (top - b.top) / Math.max(1, b.height - pin)));
       const n = WEEK.length;
       wkCards.current.forEach((el, i) => {
         if (!el) return;
@@ -161,11 +184,7 @@ export default function Landing() {
       if (wkBar.current) wkBar.current.style.width = `${(p * 100).toFixed(2)}%`;
     };
     const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        run();
-      });
+      if (!raf) raf = requestAnimationFrame(run);
     };
     run();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -175,21 +194,10 @@ export default function Landing() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, []);
-
-  // Once static, cards drop their scroll transforms.
-  useEffect(() => {
-    if (!wkStatic) return;
-    wkCards.current.forEach((el) => {
-      if (el) {
-        el.style.transform = "";
-        el.style.opacity = "";
-        el.style.zIndex = "";
-      }
-    });
   }, [wkStatic]);
 
   const launch = () => setWalletOpen(true);
+  const showIdx = pastHero && active !== "week";
 
   return (
     <div className="bw-site">
@@ -206,7 +214,7 @@ export default function Landing() {
         Skip to content
       </a>
 
-      <nav className="hide-sm bw-index" aria-label="On this page" style={{ opacity: showIdx ? 1 : 0, pointerEvents: showIdx ? "auto" : "none" }}>
+      <nav className="sidx bw-index" aria-label="On this page" style={{ opacity: showIdx ? 1 : 0, pointerEvents: showIdx ? "auto" : "none" }}>
         {INDEX.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="mono" aria-current={active === id ? "location" : undefined} tabIndex={showIdx ? undefined : -1}>
             <span aria-hidden="true" className="bw-index-mark" />
@@ -224,10 +232,10 @@ export default function Landing() {
             <span>Breakwater</span>
           </a>
           <nav className="hide-sm bw-pillnav bw-pillnav-quiet" aria-label="Sections">
-            <a href="#how">How it works</a>
+            <a href="#product">Product</a>
             <a href="#guard">Weekend guard</a>
-            <a href="#circuits">Circuits</a>
-            <a href="#fees">Fees</a>
+            <a href="#week">A week</a>
+            <a href="#faq">FAQ</a>
           </nav>
           <div className="bw-header-actions">
             <ThemeToggle />
@@ -238,55 +246,154 @@ export default function Landing() {
         </div>
       </header>
 
-      <main id="top" tabIndex={-1}>
-        <section id="hero" ref={hero} className="bw-hero">
-          <div className="bw-hero-pin">
-            <div className="bw-hero-copy">
-              <h1 className="bw-h1">Stocks on autopilot.</h1>
+      <Ticker />
+
+      <main id="top" className="bw-site-main" tabIndex={-1}>
+        <section id="hero" ref={hero} className="hz bw-hz">
+          <div className="hz-pin bw-hz-pin">
+            <canvas
+              ref={core}
+              className="bw-hz-canvas"
+              role="img"
+              aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
+            />
+            <div ref={heroFx} className="bw-hz-fx">
+              <div className="glass mono hide-sm bw-hz-chip bw-hz-chip-a">
+                <Icon name="clock" color="var(--wa)" />
+                <span>Fri 19:00 UTC · closing soon</span>
+              </div>
+              <div className="glass mono hide-sm bw-hz-chip bw-hz-chip-b">
+                <Icon name="ok" color="var(--ok)" />
+                <span>LeverageGuard · trim to 25% · done</span>
+              </div>
             </div>
-            <div className="bw-hero-visual">
-              <canvas
-                ref={core}
-                className="bw-hero-canvas"
-                role="img"
-                aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
-              />
+            <div ref={heroText} className="bw-hz-text">
+              <div className="bw-hz-copy">
+                <a href="#product" aria-label="Scroll to the details" className="bw-cue hide-sm">
+                  {[0, 0.2, 0.4].map((d) => (
+                    <svg key={d} className="cue" width="22" height="9" viewBox="0 0 22 9" aria-hidden="true" style={{ animationDelay: `${d}s` }}>
+                      <path d="M1 1l10 6 10-6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                    </svg>
+                  ))}
+                </a>
+                <h1 className="bw-hz-h1">
+                  Stocks on autopilot.
+                  <br />
+                  <span className="h1b">Guarded through the weekend.</span>
+                </h1>
+                <p className="hide-sm bw-hz-lede">
+                  Breakwater buys tokenized US stocks on your schedule, lends against them, and trims the loan before the market closes.
+                  On-chain circuits approve every move.
+                </p>
+                <div className="bw-cta-row">
+                  <button type="button" className="bw-btn bw-btn-solid bw-btn-lg bw-glow" onClick={launch}>
+                    Launch app
+                  </button>
+                  <a href="#guard" className="brk hide-sm bw-ghost-link">
+                    How the guard works
+                  </a>
+                </div>
+              </div>
+              <div className="mono hide-sm bw-hz-meta">
+                <span>Breakwater</span>
+                <span>Autopilot for tokenized US stocks</span>
+                <span>Built on X Layer</span>
+              </div>
             </div>
           </div>
         </section>
 
-        <Ticker />
-
-        <section id="fees" className="bw-facts">
-          <div className="bw-facts-in">
-            {[
-              ["0.25%", "per autopilot buy"],
-              ["0.20%", "once per loan"],
-              ["$0", "to withdraw, repay or close"],
-              ["35% → 25%", "loan cap, weekday to weekend"],
-            ].map(([v, k]) => (
-              <div key={k} className="bw-fact">
-                <div className="mono bw-fact-v">{v}</div>
-                <div className="bw-fact-k">{k}</div>
+        <div className="beam" aria-hidden="true" />
+        <section id="product" className="bw-section bw-product">
+          <h2 className="bw-h2-hero">Buy on schedule. Borrow without selling. Sleep through the weekend.</h2>
+          <div className="bw-bento">
+            <article className="bt gl bspan bw-tile-auto">
+              <div className="mono bw-tile-k">Autopilot</div>
+              <h3 className="bw-tile-h">Buys land on time, every time.</h3>
+              <p className="bw-tile-p">
+                Pick up to 3 xStocks and a schedule. Cash waits in a yield vault, then the buy goes through at the time you set. The guard
+                checks each one first.
+              </p>
+              <div className="bw-grow bw-tile-gap" />
+              <div className="bw-plan-chart" role="img" aria-label="Sample plan: $50 every Monday for 8 weeks, split 60% NVDAx and 40% SPYx, adding up to $400">
+                {PLAN_WEEKS.map((wk) => (
+                  <div key={wk.total} className="bw-plan-col">
+                    <div className="mono bw-plan-total">{wk.total}</div>
+                    <div className="bw-plan-b" style={{ height: wk.b }} />
+                    <div className="bw-plan-a" style={{ height: wk.a }} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="how" className="bw-section">
-          <h2 className="bw-h2">How it works</h2>
-          <div className="bw-steps">
-            {[
-              ["Deposit USDC", "It earns yield in a Morpho vault until each buy. Setup is one transaction."],
-              ["Autopilot buys", "Pick up to 3 xStocks and a schedule, like $50 every Monday. TradeGuard approves each buy."],
-              ["Cash out without selling", "Borrow USDC against your stocks, up to 35% LTV on weekdays. Before weekends the loan drops to 25%."],
-            ].map(([t, d], i) => (
-              <div key={t} className="bw-step">
-                <div className="mono bw-step-n">{i + 1}</div>
-                <h3>{t}</h3>
-                <p>{d}</p>
+              <div className="mono bw-plan-legend">
+                <span>
+                  <i aria-hidden="true" />
+                  NVDAx 60%
+                </span>
+                <span>
+                  <i aria-hidden="true" style={{ opacity: 0.38 }} />
+                  SPYx 40%
+                </span>
+                <span>Sample plan: $50 every Monday</span>
               </div>
-            ))}
+            </article>
+
+            <article className="bt gl bspan bw-tile-5">
+              <div className="mono bw-tile-k">Cash out</div>
+              <div className="mono bw-tile-big">35%</div>
+              <h3 className="bw-tile-h3">Borrow without selling.</h3>
+              <p className="bw-tile-p">Take USDC against your stocks, up to 35% LTV on weekdays. 0.20% once per loan.</p>
+            </article>
+
+            <article className="bt gl bspan bw-tile-5">
+              <div className="mono bw-tile-k" style={{ color: "var(--wa)" }}>
+                Weekend trim
+              </div>
+              <div className="mono bw-tile-big bw-tile-big-sm">35% → 25%</div>
+              <div className="bw-trim-bar" aria-hidden="true">
+                <div />
+                <div />
+              </div>
+              <p className="bw-tile-p">Every Friday at 19:00 UTC, and before holidays. Vault cash goes first, then only the stock it needs.</p>
+            </article>
+
+            <article className="bt gl bspan bw-tile-4">
+              <div className="mono bw-tile-k">Idle cash</div>
+              <h3 className="bw-tile-h4">Earns while it waits.</h3>
+              <p className="bw-tile-p">Your USDC sits in a Morpho vault until each buy.</p>
+              <div className="mono bw-tag">
+                <span aria-hidden="true" className="bw-tag-dot" />
+                Morpho vault
+              </div>
+            </article>
+
+            <article className="bt gl bspan bw-tile-4">
+              <div className="mono bw-tile-k">Fees</div>
+              <h3 className="bw-tile-h4">Three numbers.</h3>
+              <dl className="mono bw-fees">
+                <dt>0.25%</dt>
+                <dd>per buy</dd>
+                <dt>0.20%</dt>
+                <dd>once per loan</dd>
+                <dt>$0</dt>
+                <dd>to exit</dd>
+              </dl>
+            </article>
+
+            <article className="bt gl bspan bw-tile-4">
+              <div className="mono bw-tile-k" style={{ color: "var(--ok)" }}>
+                Exits
+              </div>
+              <h3 className="bw-tile-h4">Never blocked.</h3>
+              <p className="bw-tile-p">Withdraw, repay and close all skip the guard, even when buys and loans are paused.</p>
+              <div className="mono bw-exit-tags">
+                {["Withdraw", "Repay", "Close all"].map((t) => (
+                  <span key={t}>
+                    <Icon name="ok" />
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </article>
           </div>
         </section>
 
@@ -301,7 +408,7 @@ export default function Landing() {
             </div>
             <div className="wk-track bw-week-track" role="region" aria-label="Sample week cards" tabIndex={wkStatic ? 0 : undefined}>
               {WEEK.map((c, i) => (
-                <article key={c.title} ref={(el) => void (wkCards.current[i] = el)} className="wk-card glass bw-week-card">
+                <article key={c.title} ref={(el) => void (wkCards.current[i] = el)} className="wk-card bt gl bw-week-card">
                   <div className="mono bw-week-meta">
                     <span>{c.when}</span>
                     <span>{i + 1} / 6</span>
@@ -336,12 +443,13 @@ export default function Landing() {
           </div>
         </section>
 
+        <div className="beam" aria-hidden="true" />
         <section id="guard" className="bw-section">
           <div className="bw-narrow">
             <h2 className="bw-h2">Friday close. Monday gap.</h2>
             <p className="bw-body">
-              US stocks can open far lower on Monday. Before every weekend and holiday, Breakwater trims your loan to 25% LTV. It
-              spends vault cash first and sells only the stock it needs.
+              US stocks can open far lower on Monday. Before every weekend and holiday, Breakwater trims your loan to 25% LTV. It spends
+              vault cash first and sells only the stock it needs.
             </p>
           </div>
           <div role="group" aria-label="Show market day" className="bw-seg">
@@ -352,7 +460,7 @@ export default function Landing() {
               Monday open, prices −45%
             </button>
           </div>
-          <div className="bw-gap">
+          <div className="bt gl bw-gap">
             <GapRow
               label="Unguarded loan"
               value={mon ? "63.6%" : "35.0%"}
@@ -374,94 +482,18 @@ export default function Landing() {
               <span style={{ left: "78.125%", transform: "translateX(-50%)", color: "var(--no)" }}>62.5% liquidation</span>
             </div>
           </div>
-          <p className="bw-fine">
-            Simulated market: 62.5% liquidation threshold and a 45% Monday gap. Real X Layer markets liquidate at 77 to 86% LTV.
-          </p>
+          <p className="bw-fine">Simulated market: 62.5% liquidation threshold and a 45% Monday gap. Real X Layer markets liquidate at 77 to 86% LTV.</p>
         </section>
 
-        <section id="circuits" className="bw-section bw-split">
-          <div>
-            <canvas
-              ref={chip}
-              className="bw-chip-canvas"
-              role="img"
-              aria-label="A chip with four circuits, C1 to C4. Signals travel into each circuit and its logic gates light up with the decision."
-            />
-            <div className="mono bw-legend">
-              <span>
-                <Icon name="ok" size={13} color="var(--ok)" />
-                Approved
-              </span>
-              <span>
-                <Icon name="trim" size={13} color="var(--wa)" />
-                Trim or warning
-              </span>
-              <span>
-                <Icon name="no" size={13} color="var(--no)" />
-                Denied
-              </span>
-            </div>
-            <p className="bw-fine bw-center">Friday 19:00 UTC: market closing soon, trim due.</p>
-          </div>
-          <div>
-            <h2 className="bw-h2">Four circuits approve every move.</h2>
-            <p className="bw-body">
-              They run on X Layer&apos;s TapeOut processor. Exits skip them, so withdraw, repay and close are never blocked.
-            </p>
-            <div className="bw-list">
-              {CIRCUITS.map((c) => (
-                <div key={c.id} className="bw-list-row bw-circuit">
-                  <span className="mono bw-accent">{c.id}</span>
-                  <div>
-                    <div className="bw-strong">{c.name}</div>
-                    <div className="bw-sub">{c.q}</div>
-                  </div>
-                  <span className="mono bw-meta">{c.size}</span>
-                </div>
-              ))}
-            </div>
-            <p className="bw-fine">Every possible input to C1, C2 and C3 is tested. A change to any circuit waits 24 hours before it goes live.</p>
-          </div>
-        </section>
-
-        <section id="exits" className="bw-section bw-split bw-top">
-          <div>
-            <h2 className="bw-h2">Your exit is never blocked.</h2>
-            <p className="bw-body bw-measure">
-              The circuits guard buys and loans. Exits skip them, so even when the Breaker pauses everything else, you can still
-              take your money out. Exits are free.
-            </p>
-          </div>
-          <div className="bw-list">
-            {EXITS.map(([t, d]) => (
-              <div key={t} className="bw-list-row bw-exit">
-                <span className="bw-accent">
-                  <Icon name="go" />
-                </span>
-                <div>
-                  <div className="bw-exit-t">{t}</div>
-                  <div className="bw-sub">{d}</div>
-                </div>
-                <span className="mono bw-meta">$0 · no guard</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
+        <div className="beam" aria-hidden="true" />
         <section id="faq" className="bw-section bw-faq-grid">
           <h2 className="bw-h2">Questions</h2>
-          <div className="faq bw-faq">
+          <div className="faq bt bw-faq">
             {FAQ.map(([q, a], i) => {
               const open = faqOpen === i;
               return (
                 <div key={q} className="bw-faq-item">
-                  <button
-                    type="button"
-                    className="bw-faq-q"
-                    aria-expanded={open}
-                    aria-controls={`faq-${i}`}
-                    onClick={() => setFaqOpen(open ? -1 : i)}
-                  >
+                  <button type="button" className="bw-faq-q" aria-expanded={open} aria-controls={`faq-${i}`} onClick={() => setFaqOpen(open ? -1 : i)}>
                     <span>{q}</span>
                     <span className="mono bw-accent" aria-hidden="true">
                       {open ? "−" : "+"}
@@ -478,11 +510,12 @@ export default function Landing() {
           </div>
         </section>
 
+        <div className="beam" aria-hidden="true" />
         <section id="start" className="bw-section bw-start">
           <h2 className="bw-h2 bw-h2-xl">Start with $50 a week.</h2>
           <p className="bw-body">Test tokens only. Connect MetaMask and set up in one transaction.</p>
           <div className="bw-cta-row">
-            <button type="button" className="bw-btn bw-btn-solid bw-btn-lg" onClick={launch}>
+            <button type="button" className="bw-btn bw-btn-solid bw-btn-lg bw-glow" onClick={launch}>
               Launch app
             </button>
           </div>
@@ -490,8 +523,60 @@ export default function Landing() {
       </main>
 
       <footer className="bw-site-foot">
-        <p>Not available to US persons or users in restricted countries. The contracts are unaudited, so use small amounts.</p>
-        <p className="mono">Built for X Layer TapeOut Accelerate</p>
+        <div className="beam" aria-hidden="true" />
+        <div className="bw-foot-in">
+          <div className="bw-foot-grid">
+            <div className="bw-foot-brand">
+              <a href="#top" className="bw-brand">
+                <Logo />
+                <span>Breakwater</span>
+              </a>
+              <p>
+                Autopilot for tokenized US stocks on X Layer. It buys on your schedule, lends against what you hold, and trims the loan before
+                every weekend.
+              </p>
+              <span className="mono bw-tag">
+                <span aria-hidden="true" className="bw-tag-dot" style={{ background: "var(--wa)", boxShadow: "0 0 10px var(--wa)" }} />
+                Testnet · Base Sepolia
+              </span>
+            </div>
+            <nav aria-label="Product">
+              <h2 className="mono bw-foot-h">Product</h2>
+              <ul className="bw-foot-list">
+                <li>
+                  <a href="#product">Product</a>
+                </li>
+                <li>
+                  <a href="#week">A week on autopilot</a>
+                </li>
+                <li>
+                  <a href="#guard">Weekend guard</a>
+                </li>
+                <li>
+                  <a href="#faq">FAQ</a>
+                </li>
+              </ul>
+            </nav>
+            <nav aria-label="App">
+              <h2 className="mono bw-foot-h">App</h2>
+              <ul className="bw-foot-list">
+                <li>
+                  <button type="button" onClick={launch}>
+                    Launch app
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={launch}>
+                    Dashboard
+                  </button>
+                </li>
+                <li>
+                  <a href="https://github.com/harshshukla9/breakwaterr">Source on GitHub</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
       </footer>
 
       <ConnectWalletModal open={walletOpen && !w.address} accepted={accepted} onAcceptedChange={setAccepted} onClose={() => setWalletOpen(false)} />
@@ -499,19 +584,7 @@ export default function Landing() {
   );
 }
 
-function GapRow({
-  label,
-  value,
-  width,
-  color,
-  note,
-}: {
-  label: string;
-  value: string;
-  width: string;
-  color: string;
-  note: [string, string, string];
-}) {
+function GapRow({ label, value, width, color, note }: { label: string; value: string; width: string; color: string; note: [string, string, string] }) {
   const [icon, noteColor, text] = note;
   return (
     <div>

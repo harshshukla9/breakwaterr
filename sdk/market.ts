@@ -60,6 +60,21 @@ export function clockState(ts: number, f: DayFlags): number {
 /** LeverageGuard applies the weekend caps in CLOSING_SOON and CLOSED. */
 export const weekendCaps = (state: number) => state >= CLOSING_SOON;
 
+/** Every closing-soon entry across consecutive UTC days, including separate holiday and Friday windows. */
+export function closingSoonStarts(firstDay: number, flags: readonly DayFlags[]): number[] {
+  const starts: number[] = [];
+  let previous: number | undefined;
+  for (let i = 0; i < flags.length; i++) {
+    const midnight = (firstDay + i) * DAY;
+    for (let ts = midnight; ts < midnight + DAY; ts += SLOT) {
+      const state = clockState(ts, flags[i]);
+      if (state === CLOSING_SOON && previous !== CLOSING_SOON) starts.push(ts);
+      previous = state;
+    }
+  }
+  return starts;
+}
+
 /**
  * The next 30-minute boundary at or after `from` where `pred(state)` holds, searching up to `days` ahead.
  * Returns undefined if none (for example, no weekday in the window).

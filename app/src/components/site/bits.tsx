@@ -122,7 +122,8 @@ function utc(ts: number) {
   return new Date(ts * 1000).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 }
 
-/** Live prices from the keeper's market API, plus the guard's own state read from the chain. */
+/** Live prices from the keeper's market API, plus the guard's own state read from the chain.
+ *  Prices are never faked: while they load, or when the keeper can't be reached, the ticker says so. */
 export function Ticker() {
   const deployed = !!cfg.planManager;
   const { meta } = useMeta();
@@ -134,20 +135,22 @@ export function Ticker() {
   const items: TickItem[] = [];
   for (const a of cfg.assets) {
     const q = quotes.find((x) => x.symbol === underlyingSymbol(a.symbol));
-    if (q) items.push({ k: q.symbol, v: `$${q.price.toFixed(2)}`, d: pct(q.changePercent), tone: q.changePercent >= 0 ? "ok" : "no" });
+    if (q) items.push({ k: a.symbol, v: `$${q.price.toFixed(2)}`, d: pct(q.changePercent), tone: q.changePercent >= 0 ? "ok" : "no" });
   }
+  if (!items.length) items.push({ k: "Prices unavailable", v: "", tone: "mu" });
   if (market) {
     items.push({ k: "US market", v: SESSION_SHORT[market.state] ?? MARKET_STATES[market.state] ?? "" });
     items.push({ k: "Breaker", v: market.paused ? "Tripped" : "Clear", tone: market.paused ? "no" : undefined });
   }
-  if (weekend?.changeAt) items.push({ k: weekend.weekendNow ? "Weekend caps until" : "Next trim window", v: utc(weekend.changeAt) });
-  if (!items.length) return null;
+  if (weekend?.changeAt) items.push({ k: weekend.weekendNow ? "Weekend caps until" : "Next trim", v: utc(weekend.changeAt) });
 
   const set = (copy: number) =>
     items.map((t, i) => (
       <span key={`${copy}-${i}`} className="bw-tick-item" aria-hidden={copy > 0 ? true : undefined}>
-        <span className="bw-tick-k">{t.k}</span>
-        <span>{t.v}</span>
+        <span className="bw-tick-k" style={t.tone === "mu" ? { color: "var(--mu)" } : undefined}>
+          {t.k}
+        </span>
+        {t.v && <span>{t.v}</span>}
         {t.d && <span style={{ color: t.tone === "no" ? "var(--no)" : "var(--ok)" }}>{t.d}</span>}
       </span>
     ));

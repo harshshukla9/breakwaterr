@@ -93,7 +93,7 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
                   </div>
                   <div className="v">{money(q.price)}</div>
                   <div className="s" style={{ color: up ? "#08765D" : "#8E343C" }}>
-                    {pct(q.changePercent)} today · {q.marketState ?? "—"}
+                    {pct(q.changePercent)} today · {q.marketState ?? "–"}
                   </div>
                 </button>
               );
@@ -157,8 +157,8 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
                           {q.label}
                           {q.reported ? <div className="small mut">Reported {q.reported}</div> : null}
                         </td>
-                        <td className="num">{q.epsEstimate != null ? q.epsEstimate.toFixed(2) : "—"}</td>
-                        <td className="num">{q.epsActual != null ? q.epsActual.toFixed(2) : "—"}</td>
+                        <td className="num">{q.epsEstimate != null ? q.epsEstimate.toFixed(2) : "–"}</td>
+                        <td className="num">{q.epsActual != null ? q.epsActual.toFixed(2) : "–"}</td>
                         <td
                           className="num"
                           style={{
@@ -166,7 +166,7 @@ export function MarketInsights({ assets }: { assets: Asset[] }) {
                               q.surprisePct == null ? undefined : q.surprisePct >= 0 ? "#08765D" : "#8E343C",
                           }}
                         >
-                          {q.surprisePct == null ? "—" : pct(q.surprisePct)}
+                          {q.surprisePct == null ? "–" : pct(q.surprisePct)}
                         </td>
                       </tr>
                     ))}

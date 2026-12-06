@@ -41,7 +41,7 @@ export function Faucet({ onDone }: { onDone?: () => void }) {
         <h2 style={{ margin: 0 }}>Need demo funds?</h2>
         <p className="dashboard-muted small" style={{ margin: "6px 0 0" }}>
           Claim free test USDC plus mock NVDAx and SPYx so you can deposit, set a plan, and try cash-out on Base Sepolia.
-          One claim every 24 hours — these tokens have no real value.
+          One claim every 24 hours. These tokens have no real value.
         </p>
       </div>
       <button
@@ -62,7 +62,7 @@ export function Faucet({ onDone }: { onDone?: () => void }) {
         }
       >
         {canClaim === false && readyAt
-          ? `You already claimed — next available ${new Date(readyAt * 1000).toLocaleString()}`
+          ? `You already claimed. Next available ${new Date(readyAt * 1000).toLocaleString()}`
           : "Claim free test USDC + xStocks"}
       </button>
       <TxStatus tx={tx} />
