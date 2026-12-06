@@ -442,7 +442,7 @@ td.num, th.num { text-align: right; font-family: var(--font-geist-mono), ui-mono
 
 /* ---------- Connect wallet modal (glass panel with a glowing outline) ---------- */
 .connect-modal-backdrop { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: bw-fade .18s ease-out; }
-.connect-modal { width: min(440px, 100%); padding: 28px; color: var(--tx); animation: bw-rise .2s ease-out; }
+.connect-modal { width: min(440px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; padding: 28px; color: var(--tx); animation: bw-rise .2s ease-out; }
 .connect-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .connect-modal-header h2 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
 .connect-modal-close { width: 36px; height: 36px; padding: 0; border-radius: 999px; background: transparent; border: 1px solid var(--hl2); color: var(--tx); display: grid; place-items: center; }
