@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CLOSING_SOON, type DayFlags, clockState, dayIndex, dow, isUsDst } from "@sdk/market.ts";
+import { type DayFlags, closingSoonStarts, dayIndex, dow, isUsDst } from "@sdk/market.ts";
 import { dayFlags } from "@/lib/data";
 
 const DAY = 86_400;
@@ -26,7 +26,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
   const monday = dayIndex(now) - dow(dayIndex(now));
   const start = monday * DAY;
   const [days, setDays] = useState<Day[]>();
-  const [trimAt, setTrimAt] = useState<number>();
+  const [trimAts, setTrimAts] = useState<number[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -40,14 +40,9 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
         const close = f.earlyClose ? (dst ? 34 : 36) : dst ? 40 : 42;
         return { closed: false, open: (monday + i) * DAY + open * SLOT, close: (monday + i) * DAY + close * SLOT };
       });
-      // The first 30-minute slot this week where C2 says "closing soon": LeverageGuard trims from there.
-      let trim: number | undefined;
-      for (let ts = start; ts < start + WEEK && trim === undefined; ts += SLOT) {
-        if (clockState(ts, flags[Math.floor((ts - start) / DAY)]) === CLOSING_SOON) trim = ts;
-      }
       if (live) {
         setDays(out);
-        setTrimAt(trim);
+        setTrimAts(closingSoonStarts(monday, flags));
       }
     })().catch(() => undefined);
     return () => {
@@ -58,7 +53,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
   const at = (ts: number) => `${Math.min(100, Math.max(0, ((ts - start) / WEEK) * 100)).toFixed(3)}%`;
   const inWeek = (ts?: number): ts is number => ts !== undefined && ts >= start && ts < start + WEEK;
   const buy = inWeek(lastBuy) ? lastBuy : undefined;
-  const trim = inWeek(trimAt) ? trimAt : undefined;
+  const trims = trimAts.filter(inWeek);
   // Labels sit on one line: drop a label that would collide with the one for now.
   const near = (ts?: number) => ts !== undefined && Math.abs(ts - now) < WEEK * 0.07;
   const closedAt = start + 6 * DAY;
@@ -66,7 +61,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
   const parts = ["This week in UTC: US market hours on each trading day"];
   if (buy !== undefined) parts.push(`the last buy on ${dayName(buy)} at ${hhmm(buy)}`);
   parts.push(`now on ${dayName(now)} at ${hhmm(now)}`);
-  if (trim !== undefined)
+  for (const trim of trims)
     parts.push(`weekend caps${trimTo ? ` of ${trimTo}% LTV` : ""} from ${dayName(trim)} at ${hhmm(trim)}`);
   const label = `${parts.join(", ")}. Closed at the weekend${days?.some((d, i) => i < 5 && d.closed) ? " and on holidays" : ""}.`;
 
@@ -91,7 +86,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
           </span>
         )}
         {buy !== undefined && <Marker left={at(buy)} color="var(--ok)" text={near(buy) ? "" : "Buy"} />}
-        {trim !== undefined && <Marker left={at(trim)} color="var(--wa)" text={near(trim) ? "" : trimTo ? `Cap ${trimTo}%` : "Closing soon"} />}
+        {trims.map((trim) => <Marker key={trim} left={at(trim)} color="var(--wa)" text={near(trim) ? "" : trimTo ? `Cap ${trimTo}%` : "Closing soon"} />)}
         <div className="bw-wk-now" style={{ left: at(now) }} />
         <span className="mono bw-wk-tag" style={{ left: at(now), color: "var(--tx)" }}>
           Now
@@ -107,8 +102,8 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
           {(() => {
             const first = days.find((d) => !d.closed);
             const span = first ? `Market open ${hhmm(first.open!)} to ${hhmm(first.close!)} UTC.` : "Market closed all week.";
-            if (trim === undefined) return span;
-            const at = `${dayName(trim)} at ${hhmm(trim)}`;
+            if (!trims.length) return span;
+            const at = trims.map((trim) => `${dayName(trim)} at ${hhmm(trim)}`).join(" and ");
             return `${span} Weekend caps${trimTo ? ` of ${trimTo}% LTV` : ""} start on ${at}. Trimming depends on your loan health.`;
           })()}
         </p>
