@@ -21,9 +21,10 @@ const defaultExplorer = local ? "" : baseSepolia ? "https://sepolia.basescan.org
 
 // The keeper is a separate service: a static export cannot proxy to it, so the browser calls it directly.
 // Set NEXT_PUBLIC_KEEPER_URL in Vercel (Production and Preview), or keeperUrl in the deployment file.
-const keeperUrl: string =
+const keeperUrl: string = (
   process.env.BREAKWATER_KEEPER ??
-  (process.env.NEXT_PUBLIC_KEEPER_URL || dep.keeperUrl || (local ? "http://localhost:8080" : ""));
+  (process.env.NEXT_PUBLIC_KEEPER_URL || dep.keeperUrl || (local ? "http://localhost:8080" : ""))
+).replace(/\/+$/, "");
 
 const config = {
   chainId,
@@ -41,7 +42,7 @@ const config = {
     [dep.nvda && { address: dep.nvda, symbol: "NVDAx" }, dep.spy && { address: dep.spy, symbol: "SPYx" }].filter(Boolean),
   keeperUrl,
   // A keeper on one public URL (e.g. Fly) serves /activity as well as /market/*.
-  indexerUrl: process.env.BREAKWATER_INDEXER ?? (dep.indexerUrl || (local ? "http://localhost:8090" : keeperUrl)),
+  indexerUrl: (process.env.BREAKWATER_INDEXER ?? (dep.indexerUrl || (local ? "http://localhost:8090" : keeperUrl))).replace(/\/+$/, ""),
   dewebUrl: dep.dewebUrl ?? "",
   maxDepositUsd: Number(dep.maxDepositUsd ?? 0),
   usdt0: dep.usdt0 ?? null,
