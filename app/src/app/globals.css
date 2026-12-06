@@ -4,7 +4,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 :root { --bw-page-width: 1200px; --bw-page-gutter: 24px; --bw-header-clearance: 84px; }
-body { margin: 0; min-height: 100vh; overflow-x: hidden; }
+/* clip, not hidden: overflow hidden on an ancestor stops position: sticky (pinned hero and week). */
+body { margin: 0; min-height: 100vh; overflow-x: clip; }
 h1, h2, h3, p { margin: 0; }
 img, svg, canvas { max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
