@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/keeper.ts": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/keeper" },
+    { "source": "/activity", "destination": "/api/keeper" },
+    { "source": "/stats", "destination": "/api/keeper" },
+    { "source": "/market/:route", "destination": "/api/keeper" }
+  ]
+}
