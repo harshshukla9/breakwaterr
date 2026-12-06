@@ -67,7 +67,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
   if (buy !== undefined) parts.push(`the last buy on ${dayName(buy)} at ${hhmm(buy)}`);
   parts.push(`now on ${dayName(now)} at ${hhmm(now)}`);
   if (trim !== undefined)
-    parts.push(trimTo ? `the loan trim to ${trimTo}% on ${dayName(trim)} at ${hhmm(trim)}` : `weekend caps from ${dayName(trim)} at ${hhmm(trim)}`);
+    parts.push(`weekend caps${trimTo ? ` of ${trimTo}% LTV` : ""} from ${dayName(trim)} at ${hhmm(trim)}`);
   const label = `${parts.join(", ")}. Closed at the weekend${days?.some((d, i) => i < 5 && d.closed) ? " and on holidays" : ""}.`;
 
   return (
@@ -91,7 +91,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
           </span>
         )}
         {buy !== undefined && <Marker left={at(buy)} color="var(--ok)" text={near(buy) ? "" : "Buy"} />}
-        {trim !== undefined && <Marker left={at(trim)} color="var(--wa)" text={near(trim) ? "" : trimTo ? `Trim ${trimTo}%` : "Closing soon"} />}
+        {trim !== undefined && <Marker left={at(trim)} color="var(--wa)" text={near(trim) ? "" : trimTo ? `Cap ${trimTo}%` : "Closing soon"} />}
         <div className="bw-wk-now" style={{ left: at(now) }} />
         <span className="mono bw-wk-tag" style={{ left: at(now), color: "var(--tx)" }}>
           Now
@@ -109,7 +109,7 @@ export function WeekStrip({ now, lastBuy, trimTo }: { now: number; lastBuy?: num
             const span = first ? `Market open ${hhmm(first.open!)} to ${hhmm(first.close!)} UTC.` : "Market closed all week.";
             if (trim === undefined) return span;
             const at = `${dayName(trim)} at ${hhmm(trim)}`;
-            return trimTo ? `${span} The loan is trimmed to ${trimTo}% on ${at}.` : `${span} Weekend caps start on ${at}.`;
+            return `${span} Weekend caps${trimTo ? ` of ${trimTo}% LTV` : ""} start on ${at}. Trimming depends on your loan health.`;
           })()}
         </p>
       )}
