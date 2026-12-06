@@ -410,7 +410,7 @@ function GuardCard({
           {worst === "k" ? "All clear" : worst === "w" ? "Attention" : "Paused"}
         </span>
       </div>
-      {now !== undefined && cfg.calendar && <WeekStrip now={now} lastBuy={lastBuy} trimTo={trimTo || weekend} />}
+      {now !== undefined && cfg.calendar && <WeekStrip now={now} lastBuy={lastBuy} trimTo={trimTo} />}
       {g.map((x) => (
         <div key={x.id} className="bw-guard-row">
           <Icon name={TONE[x.t][0]} color={TONE[x.t][1]} />

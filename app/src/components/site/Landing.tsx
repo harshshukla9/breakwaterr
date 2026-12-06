@@ -89,7 +89,7 @@ export default function Landing() {
       const header = document.querySelector<HTMLElement>(".bw-header");
       const root = document.documentElement;
       root.style.setProperty("--bw-header-h", `${header?.offsetHeight ?? 0}px`);
-      if (hero.current) root.style.setProperty("--bw-hero-top", `${hero.current.offsetTop}px`);
+      if (hero.current) root.style.setProperty("--bw-hero-top", `${Math.round(hero.current.getBoundingClientRect().top + window.scrollY)}px`);
     };
     measure();
     const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
@@ -541,7 +541,7 @@ export default function Landing() {
         <div className="beam" aria-hidden="true" />
         <div className="bw-foot-in">
           <div className="bw-foot-grid">
-            <div className="fcol bw-foot-brand">
+            <div className="bw-foot-brand">
               <a href="#top" className="bw-brand">
                 <Logo />
                 <span>Breakwater</span>

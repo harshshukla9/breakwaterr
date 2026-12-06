@@ -87,6 +87,8 @@ code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 
 .bw-hz-chip { position: absolute; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 999px; font-size: 12px; color: var(--tx); }
 .bw-hz-chip-a { top: min(150px, 14%); left: max(24px, calc(50% - 500px)); }
 .bw-hz-chip-b { top: min(340px, 34%); right: max(24px, calc(50% - 500px)); }
+/* Below 1100px the chips would sit on the headline. */
+@media (max-width: 1100px) { .bw-hz-chip { display: none; } }
 .bw-hz-text { position: relative; will-change: opacity, transform; }
 .bw-hz-copy { position: relative; width: 100%; max-width: 1360px; margin: 0 auto; padding: 0 24px; text-align: center; }
 .bw-cue { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; margin-bottom: 18px; color: var(--tx); }
