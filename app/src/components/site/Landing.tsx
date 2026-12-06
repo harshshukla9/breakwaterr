@@ -238,62 +238,24 @@ export default function Landing() {
         </div>
       </header>
 
-      <Ticker />
-
       <main id="top" tabIndex={-1}>
         <section id="hero" ref={hero} className="bw-hero">
           <div className="bw-hero-pin">
-            <canvas
-              ref={core}
-              className="bw-hero-canvas"
-              role="img"
-              aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
-            />
-            <div className="bw-hero-status">
-              <div className="glass mono bw-float">
-                <Icon name="clock" color="var(--wa)" />
-                <span>Fri 19:00 UTC · closing soon</span>
-              </div>
-              <div className="glass mono bw-float">
-                <Icon name="ok" color="var(--ok)" />
-                <span>LeverageGuard · trim to 25% · done</span>
-              </div>
+            <div className="bw-hero-copy">
+              <h1 className="bw-h1">Stocks on autopilot.</h1>
             </div>
-            <div className="bw-hero-text">
-              <div className="bw-hero-copy">
-                <a href="#fees" aria-label="Scroll to the details" className="bw-cue">
-                  {[0, 0.2, 0.4].map((d) => (
-                    <svg key={d} className="cue" width="22" height="9" viewBox="0 0 22 9" aria-hidden="true" style={{ animationDelay: `${d}s` }}>
-                      <path d="M1 1l10 6 10-6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                    </svg>
-                  ))}
-                </a>
-                <h1 className="bw-h1">
-                  Stocks on autopilot.
-                  <br />
-                  Guarded through the weekend.
-                </h1>
-                <p className="bw-lede">
-                  Breakwater buys tokenized US stocks on your schedule, lends against them, and trims the loan before the market
-                  closes. On-chain circuits approve every move.
-                </p>
-                <div className="bw-cta-row">
-                  <button type="button" className="bw-btn bw-btn-solid bw-btn-lg" onClick={launch}>
-                    Launch app
-                  </button>
-                  <a href="#guard" className="brk bw-btn-lg">
-                    How the guard works
-                  </a>
-                </div>
-              </div>
-              <div className="mono bw-hero-foot">
-                <span>Breakwater</span>
-                <span>Autopilot for tokenized US stocks</span>
-                <span>Built on X Layer</span>
-              </div>
+            <div className="bw-hero-visual">
+              <canvas
+                ref={core}
+                className="bw-hero-canvas"
+                role="img"
+                aria-label="A glass X built from stacked layers. A pulse of light climbs through it, and it grows as you scroll."
+              />
             </div>
           </div>
         </section>
+
+        <Ticker />
 
         <section id="fees" className="bw-facts">
           <div className="bw-facts-in">
