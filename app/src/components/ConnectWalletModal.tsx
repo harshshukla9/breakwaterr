@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, X } from "lucide-react";
+import { chain } from "@/lib/chain";
 import { isLocal } from "@/lib/config";
 import { DEV_ACCOUNTS, useWallet } from "@/lib/wallet";
 
@@ -69,7 +70,7 @@ export function ConnectWalletModal({
     >
       <div
         ref={dialog}
-        className="connect-modal"
+        className="connect-modal bt gl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-wallet-title"
@@ -78,11 +79,16 @@ export function ConnectWalletModal({
         <div className="connect-modal-header">
           <h2 id="connect-wallet-title">Connect wallet</h2>
           <button type="button" className="connect-modal-close" aria-label="Close" onClick={onClose}>
-            <X size={18} aria-hidden="true" />
+            <X size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
+        <p className="connect-modal-lede">
+          {isLocal
+            ? "Breakwater runs on a local chain with mock tokens. One transaction sets up your account."
+            : `Breakwater runs on ${chain.name} with test tokens. One transaction sets up your account.`}
+        </p>
 
-        <label className="check">
+        <label className="connect-modal-check">
           <input
             type="checkbox"
             checked={accepted}
@@ -91,14 +97,15 @@ export function ConnectWalletModal({
               localStorage.setItem(TERMS_KEY, e.target.checked ? "1" : "0");
             }}
           />
-          <span>I am not a US person. Breakwater is unaudited — use small amounts.</span>
+          <span>I am not a US person or in a restricted country. Breakwater is unaudited, so I will use small amounts.</span>
         </label>
 
-        <div className="connect-wallet-grid">
+        <div className="connect-wallet-list">
           {w.injectedWallets.map((iw) => (
             <button
               key={iw.rdns}
               type="button"
+              className="connect-wallet-btn"
               disabled={!accepted || w.connecting}
               onClick={async () => {
                 if (await w.connectInjected(iw)) onClose();
@@ -107,19 +114,23 @@ export function ConnectWalletModal({
               {iw.icon ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={iw.icon} alt="" width={20} height={20} style={{ borderRadius: 4 }} />
-              ) : null}
-              {iw.name}
+              ) : (
+                <WalletGlyph />
+              )}
+              Continue with {iw.name}
             </button>
           ))}
           {!w.injectedWallets.length && (
             <button
               type="button"
+              className="connect-wallet-btn"
               disabled={!accepted || w.connecting}
               onClick={async () => {
                 if (await w.connectInjected()) onClose();
               }}
             >
-              Connect wallet
+              <WalletGlyph />
+              Continue with MetaMask
             </button>
           )}
           {isLocal &&
@@ -127,7 +138,7 @@ export function ConnectWalletModal({
               <button
                 key={d.key}
                 type="button"
-                className="ghost"
+                className="connect-wallet-btn ghost"
                 disabled={!accepted}
                 onClick={() => {
                   if (w.connectDev(i)) onClose();
@@ -137,6 +148,7 @@ export function ConnectWalletModal({
               </button>
             ))}
         </div>
+        {!accepted && <p className="mono connect-modal-hint">Tick the box to continue</p>}
 
         <span className="sr-only" role="status" aria-atomic="true">{w.connecting ? "Confirm the connection in your wallet…" : ""}</span>
         <span className="sr-only" role="alert" aria-atomic="true">{w.error ?? ""}</span>
@@ -145,6 +157,15 @@ export function ConnectWalletModal({
       </div>
     </div>,
     document.body
+  );
+}
+
+function WalletGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="13" rx="3" />
+      <path d="M16 12.5h2M3 10h18" />
+    </svg>
   );
 }
 
